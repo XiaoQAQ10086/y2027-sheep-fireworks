@@ -730,23 +730,17 @@ export class GestureEngine {
       const vSet = vTrack?.getSettings?.();
       diagLog('GESTURE', 'Camera granted', `${vSet?.width ?? '?'}x${vSet?.height ?? '?'}@${vSet?.frameRate ?? '?'}fps facing=${vSet?.facingMode ?? 'unknown'}`);
 
-      // Scheme A smart camera orientation initialization:
-      // - Rear camera ('environment'): non-mirrored (same direction as user's eyes) & locked
-      // - Mobile front selfie camera: mirrored & locked immediately
-      // - Desktop webcam (may face user OR shoot back of hand): start mirrored, auto-detect palm vs back on first 8 clear frames & lock!
+      // Unified Visual Orientation Auto-Calibration on BOTH Desktop & Mobile:
+      // Starts with sensible default (rear camera -> non-mirrored, front/unknown -> mirrored)
+      // and IMMEDIATELY calibrates purely by 3D/2D visual palm-vs-back geometry over the first 8 clear frames!
       this.palmFacingVotes = 0;
       this.backFacingVotes = 0;
+      this.mirrorLocked = false;
       if (vSet?.facingMode === 'environment') {
         this.mirrorX = false;
-        this.mirrorLocked = true;
         this.mirrorSource = 'rear';
-      } else if (isMobile) {
-        this.mirrorX = true;
-        this.mirrorLocked = true;
-        this.mirrorSource = 'front';
       } else {
         this.mirrorX = true;
-        this.mirrorLocked = false;
         this.mirrorSource = 'front';
       }
       this.onMirrorChanged?.(this.mirrorX, this.mirrorSource);
@@ -846,41 +840,6 @@ export class GestureEngine {
     this.handPresentFrames++;
     const lm = result.landmarks[0];
 
-    // Desktop Auto-Calibration: mathematically distinguish PALM (camera facing user -> mirrorX=true)
-    // vs BACK OF HAND (camera shooting back of hand -> mirrorX=false) using MediaPipe handedness + 2D palm cross-product,
-    // then LOCK once 8 confident frames agree so twisting your wrist mid-flight never flips steering!
-    if (!this.mirrorLocked) {
-      const hd = result.handedness?.[0]?.[0] ?? result.handednesses?.[0]?.[0];
-      if (hd && (hd.score ?? 1) >= 0.70) {
-        const v1x = lm[9].x - lm[0].x;
-        const v1y = lm[9].y - lm[0].y;
-        const v2x = lm[17].x - lm[5].x;
-        const v2y = lm[17].y - lm[5].y;
-        const palmWidthCross = v1x * v2y - v1y * v2x;
-        const mpHandSign = hd.categoryName === 'Right' ? 1 : -1;
-        const palmScore = palmWidthCross * mpHandSign;
-        if (Math.abs(palmScore) > 0.0045) {
-          if (palmScore > 0) this.palmFacingVotes++;
-          else this.backFacingVotes++;
-
-          if (this.palmFacingVotes >= 8) {
-            this.mirrorX = true;
-            this.mirrorLocked = true;
-            this.mirrorSource = 'auto-palm';
-            diagLog('GESTURE', 'Auto-locked orientation: PALM (mirrorX=true)');
-            this.onMirrorChanged?.(true, 'auto-palm');
-          } else if (this.backFacingVotes >= 8) {
-            this.mirrorX = false;
-            this.mirrorLocked = true;
-            this.mirrorSource = 'auto-back';
-            this.palmTrail.length = 0;
-            diagLog('GESTURE', 'Auto-locked orientation: BACK OF HAND (mirrorX=false)');
-            this.onMirrorChanged?.(false, 'auto-back');
-          }
-        }
-      }
-    }
-
     // Use true 3D metric worldLandmarks when available + actual video aspect ratio for 2D OK pinch precision!
     const wlm = result.worldLandmarks && result.worldLandmarks.length > 0 ? result.worldLandmarks[0] : lm;
     const videoAspect =
@@ -894,6 +853,55 @@ export class GestureEngine {
       this.allowDigitCounts,
       videoAspect
     );
+
+    // Pure Visual Palm-vs-Back Auto-Calibration (works identically on Desktop webcams, Virtual phone cams, Laptops & Phones!):
+    // Verified MediaPipe Tasks HandLandmarker anatomical convention:
+    //   - Real Right hand ("Right"): BACK has index(5) LEFT & pinky(17) RIGHT -> palmWidthCross > 0; PALM has palmWidthCross < 0
+    //   - Real Left  hand ("Left"):  BACK has index(5) RIGHT & pinky(17) LEFT -> palmWidthCross < 0; PALM has palmWidthCross > 0
+    //   => backOfHandScore = palmWidthCross * (categoryName === 'Right' ? +1 : -1)
+    //      > 0 => BACK OF HAND (手背 -> mirrorX = false, 同向)
+    //      < 0 => PALM         (手心 -> mirrorX = true,  镜像)
+    // Invariant to in-plane rotation, left/right hand, AND upstream camera mirroring! Locks after 8 clear non-fist votes.
+    if (!this.mirrorLocked && gesture !== 'FIST') {
+      const hd = result.handedness?.[0]?.[0] ?? result.handednesses?.[0]?.[0];
+      if (hd && (hd.score ?? 1) >= 0.72) {
+        const v1x = lm[9].x - lm[0].x;
+        const v1y = lm[9].y - lm[0].y;
+        const v2x = lm[17].x - lm[5].x;
+        const v2y = lm[17].y - lm[5].y;
+        const palmWidthCross = v1x * v2y - v1y * v2x;
+        const anatSign = hd.categoryName === 'Right' ? 1 : -1;
+        const backOfHandScore = palmWidthCross * anatSign;
+        if (Math.abs(backOfHandScore) > 0.0055) {
+          if (backOfHandScore > 0) this.backFacingVotes++;
+          else this.palmFacingVotes++;
+
+          if (this.backFacingVotes >= 8) {
+            this.mirrorX = false;
+            this.mirrorLocked = true;
+            this.mirrorSource = 'auto-back';
+            this.palmTrail.length = 0;
+            diagLog(
+              'GESTURE',
+              'Visual auto-lock: BACK OF HAND (mirrorX=false)',
+              `hand=${hd.categoryName} score=${backOfHandScore.toFixed(4)}`
+            );
+            this.onMirrorChanged?.(false, 'auto-back');
+          } else if (this.palmFacingVotes >= 8) {
+            this.mirrorX = true;
+            this.mirrorLocked = true;
+            this.mirrorSource = 'auto-palm';
+            this.palmTrail.length = 0;
+            diagLog(
+              'GESTURE',
+              'Visual auto-lock: PALM (mirrorX=true)',
+              `hand=${hd.categoryName} score=${backOfHandScore.toFixed(4)}`
+            );
+            this.onMirrorChanged?.(true, 'auto-palm');
+          }
+        }
+      }
+    }
 
     // Entry settle guard: brief ~130ms settle when hand first enters frame (prevents Frame-1 false triggers
     // while keeping fist/open-palm response ultra-snappy!)
