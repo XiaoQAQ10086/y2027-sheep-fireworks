@@ -1149,13 +1149,21 @@ export class MeteorOdysseySystem {
 
   /** Zero-lag post-camera-lookAt 3D plaque lock so descriptions stay rock-solid even during brisk turns */
   public syncPlaquesToCamera(camera: THREE.Camera, dt: number, elapsed: number) {
-    if (!this.active || !this.group.visible || !this.cosmicScaleSystem) return;
-    if (this.phase !== 'COSMIC_SCALE') return;
+    if (!this.cosmicScaleSystem) return;
+    if (!this.active || !this.group.visible || this.phase !== 'COSMIC_SCALE' || this.activeScaleFlybys.length === 0) {
+      this.cosmicScaleSystem.clearPlaqueHud();
+      return;
+    }
     const lastIdx = this.activeScaleFlybys.length - 1;
+    let anyVisible = false;
     for (let i = 0; i < this.activeScaleFlybys.length; i++) {
       const f = this.activeScaleFlybys[i];
       const state = this.computePlaqueState(f, i === lastIdx, camera);
+      if (!state.hidePlaque) anyVisible = true;
       this.cosmicScaleSystem.syncInlinePlaqueToCamera(f.stageIdx, dt, elapsed, camera, state);
+    }
+    if (!anyVisible) {
+      this.cosmicScaleSystem.clearPlaqueHud();
     }
   }
 
@@ -1167,6 +1175,7 @@ export class MeteorOdysseySystem {
       this.cosmicScaleSystem?.group.add(f.group);
     }
     this.activeScaleFlybys = [];
+    this.cosmicScaleSystem?.clearPlaqueHud();
   }
 
   public setActive(active: boolean) {

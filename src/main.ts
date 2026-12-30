@@ -184,6 +184,49 @@ if (codeCascadeMascot) {
 const meteorSteerIndicator = document.getElementById('meteor-steer-indicator');
 const meteorSteerDot = document.getElementById('meteor-steer-dot');
 const cosmicEpilogueEl = document.getElementById('cosmic-epilogue');
+const cosmicPlaqueHudEl = document.getElementById('cosmic-plaque-hud');
+const cosmicPlaqueMetaEl = document.getElementById('cosmic-plaque-meta');
+const cosmicPlaqueTitleEl = document.getElementById('cosmic-plaque-title');
+const cosmicPlaqueSubEl = document.getElementById('cosmic-plaque-sub');
+const cosmicPlaqueFactEl = document.getElementById('cosmic-plaque-fact');
+let lastCosmicPlaqueIdx = -1;
+
+function updateCosmicPlaqueHud() {
+  if (!cosmicPlaqueHudEl) return;
+  const st = sceneManager.cosmicScale.getActivePlaqueHudState();
+  const shouldShow =
+    st.visible &&
+    st.opacity > 0.015 &&
+    sceneManager.getActiveScene() === 'meteor' &&
+    !epilogueActive &&
+    storyAct !== 'INTRO' &&
+    storyAct !== 'INTRO_OPENING';
+
+  if (!shouldShow) {
+    if (!cosmicPlaqueHudEl.classList.contains('hidden')) {
+      cosmicPlaqueHudEl.classList.add('hidden');
+    }
+    return;
+  }
+
+  if (st.index !== lastCosmicPlaqueIdx) {
+    lastCosmicPlaqueIdx = st.index;
+    cosmicPlaqueHudEl.style.setProperty('--plaque-accent', st.accentHex);
+    if (cosmicPlaqueMetaEl) {
+      cosmicPlaqueMetaEl.textContent = `${String(st.index + 1).padStart(2, '0')} / ${st.total}  ·  ${st.scaleBadge}`;
+    }
+    if (cosmicPlaqueTitleEl) cosmicPlaqueTitleEl.textContent = st.title;
+    if (cosmicPlaqueSubEl) cosmicPlaqueSubEl.textContent = st.subtitle;
+    if (cosmicPlaqueFactEl) cosmicPlaqueFactEl.textContent = st.fact;
+  }
+
+  cosmicPlaqueHudEl.classList.remove('hidden');
+  const pxX = (st.screenX * window.innerWidth) / 100;
+  const pxY = (st.screenY * window.innerHeight) / 100;
+  const scale = 0.94 + 0.06 * st.opacity;
+  cosmicPlaqueHudEl.style.opacity = st.opacity.toFixed(3);
+  cosmicPlaqueHudEl.style.transform = `translate3d(${pxX.toFixed(1)}px, ${pxY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+}
 const epilogueAct1El = document.getElementById('epilogue-act-1');
 const epilogueAct2El = document.getElementById('epilogue-act-2');
 const epilogueAct3El = document.getElementById('epilogue-act-3');
@@ -2203,11 +2246,19 @@ function handleLiveGesture(nowMs: number) {
           : `${sx > 0.12 ? '➡️ 向右飞行' : sx < -0.12 ? '⬅️ 向左飞行' : ''}${sy < -0.12 ? ' ⬆️ 爬升' : sy > 0.12 ? ' ⬇️ 俯冲' : ''}`;
       setStatusPill(`☄️ 🖐 五指张开直控：${dirLabel}（手放哪边流星飞哪边）`);
     } else if (g.gesture === 'FIST') {
-      meteorFistTracking = false;
-      updateMeteorSteerVisual(false);
-      sceneManager.meteorOdyssey.setSteeringInput(0, 0);
+      // Fist Warp Boost ALSO supports full 1:1 directional steering so you can curve & weave at warp speed!
+      const sx = THREE.MathUtils.clamp((g.palmX - 0.5) * 2.45 * sign, -1, 1);
+      const sy = THREE.MathUtils.clamp((g.palmY - 0.5) * 2.55, -1, 1);
+      meteorFistTracking = true;
+      sceneManager.meteorOdyssey.setSteeringInput(sx, sy);
       sceneManager.meteorOdyssey.setWarpBoost(true);
-      setStatusPill('☄️ ✊ 曲速跃迁加速中 · 极速穿越星河奇观！');
+      updateMeteorSteerVisual(true, sx, sy);
+
+      const dirLabel =
+        Math.abs(sx) < 0.12 && Math.abs(sy) < 0.12
+          ? '⚡ 居中曲速冲刺'
+          : `${sx > 0.12 ? '➡️ 加速右偏' : sx < -0.12 ? '⬅️ 加速左偏' : ''}${sy < -0.12 ? ' ⬆️ 爬升' : sy > 0.12 ? ' ⬇️ 俯冲' : ''}`;
+      setStatusPill(`☄️ ✊ 握拳曲速控向：${dirLabel}（移动拳头即可转向）`);
     } else {
       meteorFistTracking = false;
       updateMeteorSteerVisual(false);
@@ -3188,7 +3239,10 @@ function animate(nowMs: number) {
   sceneManager.syncBackdropToCamera(camera, dt);
   if (curScene === 'meteor') {
     sceneManager.meteorOdyssey.syncPlaquesToCamera(camera, dt, elapsed);
+  } else {
+    sceneManager.cosmicScale.clearPlaqueHud();
   }
+  updateCosmicPlaqueHud();
 
   // Ambient companion fireworks ONLY in Village mode — spread dynamically across all 6 panoramic sky zones!
   if (storyAct === 'STAR_SEA' && params.autoFireworks && curScene === 'village') {

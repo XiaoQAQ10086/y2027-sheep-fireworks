@@ -1231,12 +1231,39 @@ interface SolarPlanetNode {
   spin: number;
 }
 
+export interface CosmicPlaqueHudState {
+  visible: boolean;
+  opacity: number;
+  screenX: number;
+  screenY: number;
+  index: number;
+  total: number;
+  title: string;
+  subtitle: string;
+  scaleBadge: string;
+  fact: string;
+  accentHex: string;
+}
+
 export class CosmicScaleOdysseySystem {
   public readonly group = new THREE.Group();
   private readonly stageGroups: THREE.Group[] = [];
   private readonly plaqueMeshes: THREE.Object3D[] = [];
   private readonly reticleMeshes: THREE.Object3D[] = [];
   private readonly pixelRatioUniform = { value: Math.min(window.devicePixelRatio || 1, 1.5) };
+  private readonly hudState: CosmicPlaqueHudState = {
+    visible: false,
+    opacity: 0,
+    screenX: 70,
+    screenY: 42,
+    index: -1,
+    total: COSMIC_SCALE_STAGES.length,
+    title: '',
+    subtitle: '',
+    scaleBadge: '',
+    fact: '',
+    accentHex: '#38bdf8',
+  };
 
   // Continuous Blazing Guide Meteor flying straight through ALL 12 cosmic scales!
   private readonly guideCometHead = new THREE.Group();
@@ -2334,6 +2361,15 @@ export class CosmicScaleOdysseySystem {
    * ALWAYS glides smoothly inside the unobstructed safe viewport region, faces the audience squarely,
    * stays at constant razor-sharp reading size, and tethers its glowing laser pointer directly to the celestial body!
    */
+  public getActivePlaqueHudState(): CosmicPlaqueHudState {
+    return this.hudState;
+  }
+
+  public clearPlaqueHud() {
+    this.hudState.visible = false;
+    this.hudState.opacity = 0;
+  }
+
   public syncInlinePlaqueToCamera(
     index: number,
     dt: number,
@@ -2351,9 +2387,15 @@ export class CosmicScaleOdysseySystem {
 
     if (options?.hidePlaque) {
       pg.visible = false;
+      if (this.hudState.index === index) {
+        this.hudState.visible = false;
+        this.hudState.opacity = 0;
+      }
       return;
     }
     pg.visible = true;
+    // Hide WebGL FBO plaque plane and render via 3D-laser-tethered Native 3x Retina DOM Liquid Glass card!
+    pm.visible = false;
 
     const fadeOp = THREE.MathUtils.clamp(options?.plaqueOpacity ?? 1.0, 0, 1);
     const clampedDt = Math.min(Math.max(dt, 0.001), 0.05);
@@ -2383,13 +2425,8 @@ export class CosmicScaleOdysseySystem {
 
     // Safe screen anchor: well clear of top pills, left code cascade, and bottom lyrics!
     const isCompactLandscape = !isPortrait && window.innerHeight <= 540;
-    const offX = isPortrait ? 0 : halfW * (isCompactLandscape ? 0.38 : 0.42) * this.plaqueSideSmooth[index];
-    const offY = isPortrait ? halfH * 0.28 : halfH * (isCompactLandscape ? 0.08 : 0.14);
-    const visualScale = isPortrait
-      ? Math.min(0.96, (halfW * 1.84) / 13.6)
-      : isCompactLandscape
-        ? Math.min(0.92, (halfW * 0.96) / 13.6)
-        : Math.min(1.04, (halfW * 0.86) / 13.6);
+    const offX = isPortrait ? 0 : halfW * (isCompactLandscape ? 0.40 : 0.44) * this.plaqueSideSmooth[index];
+    const offY = isPortrait ? halfH * 0.36 : halfH * (isCompactLandscape ? 0.06 : 0.12);
 
     this.tmpDesiredPlaqueWorld
       .copy(camera.position)
@@ -2397,18 +2434,26 @@ export class CosmicScaleOdysseySystem {
       .addScaledVector(this.tmpCamRight, offX)
       .addScaledVector(this.tmpCamUp, offY);
 
-    // Transform desired world position & orientation into sg local space so plaque never shrinks or rotates away
+    // Exact NDC projection for the native Retina DOM card center (0-frame lag!)
+    const ndcX = offX / Math.max(0.001, halfW);
+    const ndcY = offY / Math.max(0.001, halfH);
+    this.hudState.visible = fadeOp > 0.015;
+    this.hudState.opacity = fadeOp;
+    this.hudState.screenX = (ndcX * 0.5 + 0.5) * 100;
+    this.hudState.screenY = (-ndcY * 0.5 + 0.5) * 100;
+    this.hudState.index = index;
+    this.hudState.total = COSMIC_SCALE_STAGES.length;
+    this.hudState.title = info.title;
+    this.hudState.subtitle = info.subtitle;
+    this.hudState.scaleBadge = info.scaleBadge;
+    this.hudState.fact = info.fact;
+    this.hudState.accentHex = info.accentHex;
+
+    // Transform desired world position & orientation into sg local space for 3D reticle + glowing laser tether
     pg.quaternion.identity();
     this.tmpStageInvMatrix.copy(sg.matrixWorld).invert();
-    this.tmpPlaqueLocal.copy(this.tmpDesiredPlaqueWorld).applyMatrix4(this.tmpStageInvMatrix);
-    pm.position.copy(this.tmpPlaqueLocal);
-
     sg.getWorldQuaternion(this.tmpStageInvQuat).invert();
-    pm.quaternion.copy(this.tmpStageInvQuat).multiply(camera.quaternion);
-
     const invS = 1.0 / Math.max(0.05, sg.scale.x);
-    pm.scale.setScalar(visualScale * invS * (0.92 + 0.08 * fadeOp));
-    (pm.material as THREE.MeshBasicMaterial).opacity = fadeOp;
 
     // Check whether the celestial body is still in front of the camera for the glowing 3D laser leader line
     const toPlanetDot = this.tmpEdgeWorld
@@ -2425,13 +2470,19 @@ export class CosmicScaleOdysseySystem {
     }
 
     if (ln) {
+      // Map the actual responsive Retina HUD card half-extents into world units at readDist so the 3D laser touches its rim!
+      const vw = Math.max(320, window.innerWidth);
+      const vh = Math.max(320, window.innerHeight);
+      const cardPxW = isPortrait ? Math.min(340, vw * 0.88) : isCompactLandscape ? Math.min(316, vw * 0.44) : Math.min(410, vw * 0.36);
+      const cardPxH = isPortrait ? 132 : isCompactLandscape ? 122 : 162;
+      const halfCardWorldW = (cardPxW / vw) * halfW;
+      const halfCardWorldH = (cardPxH / vh) * halfH;
+
       const edgeDir = isPortrait ? 0 : this.plaqueSideSmooth[index] >= 0 ? -1 : 1;
-      const halfPlaqueW = 6.55 * visualScale;
-      const halfPlaqueH = isPortrait ? -2.55 * visualScale : -0.45 * visualScale;
       this.tmpEdgeWorld
         .copy(this.tmpDesiredPlaqueWorld)
-        .addScaledVector(this.tmpCamRight, edgeDir * halfPlaqueW)
-        .addScaledVector(this.tmpCamUp, halfPlaqueH);
+        .addScaledVector(this.tmpCamRight, edgeDir * halfCardWorldW)
+        .addScaledVector(this.tmpCamUp, isPortrait ? -halfCardWorldH : -halfCardWorldH * 0.12);
       this.tmpEdgeLocal.copy(this.tmpEdgeWorld).applyMatrix4(this.tmpStageInvMatrix);
 
       const posAttr = ln.geometry.attributes.position as THREE.BufferAttribute;
