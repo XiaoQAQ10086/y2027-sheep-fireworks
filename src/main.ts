@@ -183,6 +183,21 @@ if (codeCascadeMascot) {
 
 const meteorSteerIndicator = document.getElementById('meteor-steer-indicator');
 const meteorSteerDot = document.getElementById('meteor-steer-dot');
+let softLandscapeActive = false;
+
+function getViewW(): number {
+  return softLandscapeActive ? window.innerHeight : window.innerWidth;
+}
+
+function getViewH(): number {
+  return softLandscapeActive ? window.innerWidth : window.innerHeight;
+}
+
+function mapClientPoint(clientX: number, clientY: number): { x: number; y: number } {
+  if (!softLandscapeActive) return { x: clientX, y: clientY };
+  return { x: clientY, y: window.innerWidth - clientX };
+}
+
 const cosmicEpilogueEl = document.getElementById('cosmic-epilogue');
 const cosmicPlaqueHudEl = document.getElementById('cosmic-plaque-hud');
 const cosmicPlaqueMetaEl = document.getElementById('cosmic-plaque-meta');
@@ -221,8 +236,8 @@ function updateCosmicPlaqueHud() {
   }
 
   cosmicPlaqueHudEl.classList.remove('hidden');
-  const pxX = (st.screenX * window.innerWidth) / 100;
-  const pxY = (st.screenY * window.innerHeight) / 100;
+  const pxX = (st.screenX * getViewW()) / 100;
+  const pxY = (st.screenY * getViewH()) / 100;
   const scale = 0.94 + 0.06 * st.opacity;
   cosmicPlaqueHudEl.style.opacity = st.opacity.toFixed(3);
   cosmicPlaqueHudEl.style.transform = `translate3d(${pxX.toFixed(1)}px, ${pxY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
@@ -681,8 +696,8 @@ function applyQualityPixelRatio(quality: QualityLevel, resetAdaptive = true) {
   // CRITICAL: composer.setPixelRatio() resets all pass sizes to full-res; immediately keep bloomPass at 0.5x!
   // Gaussian bloom at half-res looks 100% identical while cutting UnrealBloomPass GPU cost by ~75%!
   bloomPass.setSize(
-    Math.max(1, Math.floor(window.innerWidth * 0.5)),
-    Math.max(1, Math.floor(window.innerHeight * 0.5))
+    Math.max(1, Math.floor(getViewW() * 0.5)),
+    Math.max(1, Math.floor(getViewH() * 0.5))
   );
   bloomPass.strength = quality === 'low' ? 0.22 : quality === 'medium' ? 0.28 : 0.35;
   liquidGlass.setPublishInterval(quality === 'low' ? 110 : quality === 'medium' ? 80 : 64);
@@ -745,7 +760,7 @@ const gestureEngine = new GestureEngine(webcamVideo, handOverlay);
 
 scene.add(fireworkSystem.group);
 scene.add(hologramSystem.group);
-hologramSystem.setAnchor(0, 12.2, -7.5, 4.0);
+hologramSystem.setAnchor(0, 22.4, -9.5, 4.8);
 hologramSystem.setEnabled(false);
 
 // ================= Fast Unified Preloader (1.15MB Meshopt Island+Castle + 7 Sheep + Local Gesture AI Pre-Init!) =================
@@ -896,15 +911,50 @@ const gestureReadyPromise: Promise<boolean> =
         ),
       ]);
 
-// ================= Portrait-to-Landscape Mobile Guidance Banner =================
+// ================= Portrait-to-Landscape Mobile Guidance + Software Landscape Engine =================
 const rotateGuideEl = document.getElementById('rotate-landscape-guide');
+const btnExitSoftLandscape = document.getElementById('btn-exit-soft-landscape');
 let landscapeGuideDismissed = false;
 
-function syncLandscapeGuide() {
-  if (!rotateGuideEl) return;
-  const isPortraitPhone = isMobileDevice && window.innerWidth < window.innerHeight && window.innerWidth <= 820;
-  rotateGuideEl.classList.toggle('hidden', !isPortraitPhone || landscapeGuideDismissed);
+function setSoftLandscape(enabled: boolean) {
+  if (softLandscapeActive === enabled) return;
+  softLandscapeActive = enabled;
+  document.documentElement.classList.toggle('soft-landscape', enabled);
+  btnExitSoftLandscape?.classList.toggle('hidden', !enabled);
+  // Reset any manually dragged PiP inline coordinates so it re-docks cleanly in the new orientation
+  camPipDragged = false;
+  camPip.style.left = '';
+  camPip.style.top = '';
+  camPip.style.right = '';
+  camPip.style.bottom = '';
+  resize();
+  syncLandscapeGuide();
 }
+
+function syncLandscapeGuide() {
+  // If user physically turned off system rotation lock and rotated into real landscape, auto-exit software landscape!
+  if (softLandscapeActive && window.innerWidth > window.innerHeight) {
+    setSoftLandscape(false);
+    return;
+  }
+  if (!rotateGuideEl) return;
+  const isPortraitPhone =
+    !softLandscapeActive &&
+    isMobileDevice &&
+    window.innerWidth < window.innerHeight &&
+    window.innerWidth <= 820;
+  const showGuide = isPortraitPhone && !landscapeGuideDismissed;
+  rotateGuideEl.classList.toggle('hidden', !showGuide);
+  document.body.classList.toggle('has-rotate-guide', showGuide);
+}
+
+btnExitSoftLandscape?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setSoftLandscape(false);
+  if (document.fullscreenElement && document.exitFullscreen) {
+    void document.exitFullscreen().catch(() => {});
+  }
+});
 
 document.getElementById('btn-dismiss-landscape')?.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -914,6 +964,7 @@ document.getElementById('btn-dismiss-landscape')?.addEventListener('click', (e) 
 
 document.getElementById('btn-try-landscape')?.addEventListener('click', async (e) => {
   e.stopPropagation();
+  // Layer 1: Try native fullscreen + OS orientation lock first
   try {
     const rootEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
     if (!document.fullscreenElement) {
@@ -923,13 +974,22 @@ document.getElementById('btn-try-landscape')?.addEventListener('click', async (e
     const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
     if (orient?.lock) {
       await orient.lock('landscape');
-      syncLandscapeGuide();
-      return;
     }
   } catch {
-    // Some mobile browsers require manual physical rotation
+    // Expected on iOS Safari, WeChat, or Android when System Rotation Lock is enabled!
   }
-  showWhisper('📱 请关闭手机「竖屏锁定」，并将手机横向旋转浏览', 3000);
+
+  // Layer 2: Verify after 280ms whether OS actually rotated; if still portrait (rotation lock ON / WeChat / iOS),
+  // seamlessly engage Software Landscape Mode so the user STILL gets true widescreen landscape immediately!
+  window.setTimeout(() => {
+    if (window.innerWidth > window.innerHeight) {
+      syncLandscapeGuide();
+      resize();
+    } else {
+      setSoftLandscape(true);
+      showWhisper('📱 已启用强制横屏（不受系统方向锁定影响，左上角可退回竖屏）', 2800);
+    }
+  }, 280);
 });
 syncLandscapeGuide();
 
@@ -982,11 +1042,16 @@ let camPipDragged = false;
 
 function clampCamPipToViewport() {
   if (!camPipDragged || camPip.classList.contains('hidden')) return;
-  const rect = camPip.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-  const nextLeft = THREE.MathUtils.clamp(rect.left, 8, maxLeft);
-  const nextTop = THREE.MathUtils.clamp(rect.top, 8, maxTop);
+  const vw = getViewW();
+  const vh = getViewH();
+  const pipW = camPip.offsetWidth || 144;
+  const pipH = camPip.offsetHeight || 88;
+  const curLeft = parseFloat(camPip.style.left) || 0;
+  const curTop = parseFloat(camPip.style.top) || 0;
+  const maxLeft = Math.max(8, vw - pipW - 8);
+  const maxTop = Math.max(8, vh - pipH - 8);
+  const nextLeft = THREE.MathUtils.clamp(curLeft, 8, maxLeft);
+  const nextTop = THREE.MathUtils.clamp(curTop, 8, maxTop);
   camPip.style.left = `${Math.round(nextLeft)}px`;
   camPip.style.top = `${Math.round(nextTop)}px`;
   camPip.style.right = 'auto';
@@ -994,8 +1059,8 @@ function clampCamPipToViewport() {
 }
 
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = getViewW();
+  const h = getViewH();
   const aspect = w / Math.max(1, h);
   camera.aspect = aspect;
   // Adaptive Portrait FOV: widens smoothly on vertical phone screens so Island + Wolf Castle + Waterfalls fit 100%!
@@ -1434,7 +1499,8 @@ function glideToRealm(realm: SceneId, skipCometTransition = false) {
     btnRealmLabel.textContent = '祝福星海';
     btnBackVillage.classList.add('hidden');
     meteorTouchControls?.classList.add('hidden');
-    hologramSystem.setAnchor(0, 15.8, -10.5, 4.4);
+    // Place countdown hologram high in clear sky cleanly ABOVE Wolf Castle's twin spires (zero occlusion on mobile!)
+    hologramSystem.setAnchor(0, 22.4, -9.5, 4.8);
     camState.autoOrbit = false;
     camState.targetYaw = 0.14;
     camState.targetPitch = 0.08;
@@ -1499,7 +1565,9 @@ function updateCeremonyUI() {
   if (storyAct === 'COUNTDOWN' && inVillage) {
     ceremonyHud.classList.remove('hidden');
     const meta = COUNTDOWN_META[countdownTarget];
-    ceremonyPrompt.textContent = `倒计时 ${countdownTarget}：请${meta.hint}（或按 ${countdownTarget}）`;
+    ceremonyPrompt.textContent = isMobileDevice
+      ? `倒计时 ${countdownTarget}：${meta.hint}`
+      : `倒计时 ${countdownTarget}：请${meta.hint}（或按 ${countdownTarget}）`;
     document.querySelectorAll('#ceremony-steps .c-step').forEach((el) => {
       const s = Number((el as HTMLElement).dataset.step);
       el.classList.toggle('active', s === countdownTarget);
@@ -1508,8 +1576,8 @@ function updateCeremonyUI() {
   } else if (storyAct === 'FINALE_CHARGE' && inVillage) {
     ceremonyHud.classList.remove('hidden');
     ceremonyPrompt.textContent = finaleFistCharged
-      ? '⚡ 蓄力完成！立刻 🖐 五指张开，引爆五羊烟花盛典！'
-      : '请先 ✊ 五指并拢蓄力 → 再 🖐 五指张开，盛放 2027 烟花！';
+      ? '⚡ 蓄力完成！立刻 🖐 张开五指引爆烟花！'
+      : '✊ 请握拳收拢蓄力 → 再 🖐 张开引爆烟花';
     document.querySelectorAll('#ceremony-steps .c-step').forEach((el) => {
       const s = Number((el as HTMLElement).dataset.step);
       el.classList.toggle('done', s >= 1);
@@ -1529,6 +1597,8 @@ function startCountdownAct() {
   meteorCamBlend = 0;
   sceneManager.setBlessingsGathered(false);
   glideToRealm('village', true);
+  // Gently lift gaze so both Wolf Castle and the elevated sky countdown numerals above it sit symmetrically in view!
+  camState.targetLookY = camera.aspect < 0.85 ? 10.6 : 7.2;
   hologramSystem.setEnabled(false);
   updateCeremonyUI();
   setStatusPill('🎆 倒计时 5→1');
@@ -1545,7 +1615,7 @@ function triggerCountdownStep(num: number) {
   hologramSystem.setEnabled(true);
   hologramSystem.morphToCloud(countdownClouds[String(num)], 'text', 5.6);
   showWhisper(`🎆 倒计时 ${num}`, 900);
-  setStatusPill(`🎆 倒计时 ${num} → ${num > 1 ? num - 1 : '蓄力引爆'}`);
+  setStatusPill(`🎆 倒计时 ${num} → ${num > 1 ? num - 1 : '握拳蓄力'}`);
 
   fireworkSystem.launchClassicFirework(new THREE.Vector3(-10.5, 14.5, -10.5), meta.palette);
   fireworkSystem.launchClassicFirework(new THREE.Vector3(10.5, 14.5, -10.5), meta.palette);
@@ -1554,15 +1624,15 @@ function triggerCountdownStep(num: number) {
     countdownTarget = num - 1;
     updateCeremonyUI();
   } else {
+    // Keep the giant glowing "1" crisply intact while the user is still holding ☝️ 1!
+    // Only collapse into the golden charge orb when the user actually clenches their fist (✊)!
     const t = window.setTimeout(() => {
       if (storyAct !== 'COUNTDOWN') return;
       storyAct = 'FINALE_CHARGE';
       finaleFistCharged = false;
-      hologramSystem.setChargeOrbMode();
-      soundEngine.playChime();
       updateCeremonyUI();
-      setStatusPill('✊ 并拢蓄力 → 🖐 张开引爆');
-    }, 1050);
+      setStatusPill('✊ 握拳收拢蓄力 → 🖐 张开引爆');
+    }, 650);
     storyTimers.push(t);
   }
 }
@@ -1642,6 +1712,8 @@ function runAutoPlayCeremony() {
   storyTimers.push(
     window.setTimeout(() => {
       finaleFistCharged = true;
+      hologramSystem.setChargeOrbMode();
+      soundEngine.playChime();
       updateCeremonyUI();
     }, nums.length * 1250 + 500)
   );
@@ -1678,8 +1750,9 @@ function setEnvelopeRibbonVisual(val: number) {
 // 3D magnetic mouse tilt + smooth drag-to-tear golden silk ribbon!
 envelopeBtn.addEventListener('pointermove', (e) => {
   if (storyAct !== 'INTRO') return;
+  const pt = mapClientPoint(e.clientX, e.clientY);
   if (ribbonDragging) {
-    const dx = Math.max(0, e.clientX - ribbonStartX);
+    const dx = Math.max(0, pt.x - ribbonStartX);
     const prog = THREE.MathUtils.clamp(dx / Math.max(90, ribbonMaxDrag * 0.65), 0, 1);
     setEnvelopeRibbonVisual(prog);
     if (prog >= 0.88) {
@@ -1688,31 +1761,34 @@ envelopeBtn.addEventListener('pointermove', (e) => {
     }
     return;
   }
-  const r = envelopeBtn.getBoundingClientRect();
-  const rx = ((e.clientY - r.top) / r.height - 0.5) * -14;
-  const ry = ((e.clientX - r.left) / r.width - 0.5) * 16;
-  envelopeBtn.style.transform = `perspective(1000px) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) scale(1.02)`;
+  if (!softLandscapeActive) {
+    const r = envelopeBtn.getBoundingClientRect();
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -14;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 16;
+    envelopeBtn.style.transform = `perspective(1000px) rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) scale(1.02)`;
+  }
 });
 envelopeBtn.addEventListener('pointerleave', () => {
   if (!ribbonDragging) envelopeBtn.style.transform = '';
 });
 envelopeBtn.addEventListener('pointerdown', (e) => {
   if (storyAct !== 'INTRO' || !allAssetsReady) return;
+  const pt = mapClientPoint(e.clientX, e.clientY);
   ribbonDragging = true;
-  ribbonStartX = e.clientX;
+  ribbonStartX = pt.x;
   ribbonMaxDrag = ribbonTrack ? Math.max(120, ribbonTrack.clientWidth - 88) : 200;
 });
-const finishEnvelopePointer = (clientX?: number) => {
+const finishEnvelopePointer = (viewX?: number) => {
   if (!ribbonDragging) return;
   ribbonDragging = false;
   if (storyAct !== 'INTRO' || !allAssetsReady) return;
   // Zero deadzone! Any tap OR right-drag opens cleanly on iOS/Android/WeChat (only explicit left-cancel resets)
-  const cancelledLeft = typeof clientX === 'number' && clientX - ribbonStartX < -32;
+  const cancelledLeft = typeof viewX === 'number' && viewX - ribbonStartX < -32;
   if (!cancelledLeft) {
     openInvitation();
   }
 };
-window.addEventListener('pointerup', (e) => finishEnvelopePointer(e.clientX));
+window.addEventListener('pointerup', (e) => finishEnvelopePointer(mapClientPoint(e.clientX, e.clientY).x));
 window.addEventListener('pointercancel', () => finishEnvelopePointer());
 // Direct click & touchend safety fallbacks so mobile Safari/WeChat NEVER misses a tap!
 envelopeBtn.addEventListener('click', (e) => {
@@ -1889,7 +1965,9 @@ function syncCamMirrorUI(mirrorX: boolean, source?: string) {
   btnCamMirror?.classList.toggle('back-mode', isBackMode);
   camMirrorBadge?.classList.toggle('back-mode', isBackMode);
   if (camMirrorBadge) {
-    camMirrorBadge.textContent = isBackMode ? '手背·同向' : '手心·镜像';
+    camMirrorBadge.textContent = isMobileDevice
+      ? isBackMode ? '同向' : '镜像'
+      : isBackMode ? '手背·同向' : '手心·镜像';
   }
   if (btnCamMirror) {
     btnCamMirror.title = isBackMode
@@ -1941,11 +2019,21 @@ camPip.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   camPipDragging = true;
   camPipDragPointerId = e.pointerId;
-  const rect = camPip.getBoundingClientRect();
-  camPipStartClientX = e.clientX;
-  camPipStartClientY = e.clientY;
-  camPipStartLeft = rect.left;
-  camPipStartTop = rect.top;
+  const pt = mapClientPoint(e.clientX, e.clientY);
+  const startLeft = camPipDragged
+    ? parseFloat(camPip.style.left) || 0
+    : softLandscapeActive
+      ? camPip.offsetLeft
+      : camPip.getBoundingClientRect().left;
+  const startTop = camPipDragged
+    ? parseFloat(camPip.style.top) || 0
+    : softLandscapeActive
+      ? camPip.offsetTop
+      : camPip.getBoundingClientRect().top;
+  camPipStartClientX = pt.x;
+  camPipStartClientY = pt.y;
+  camPipStartLeft = startLeft;
+  camPipStartTop = startTop;
   camPip.classList.add('dragging');
   try {
     camPip.setPointerCapture(e.pointerId);
@@ -1957,13 +2045,15 @@ camPip.addEventListener('pointerdown', (e) => {
 camPip.addEventListener('pointermove', (e) => {
   if (!camPipDragging || e.pointerId !== camPipDragPointerId) return;
   e.stopPropagation();
-  const dx = e.clientX - camPipStartClientX;
-  const dy = e.clientY - camPipStartClientY;
+  const pt = mapClientPoint(e.clientX, e.clientY);
+  const dx = pt.x - camPipStartClientX;
+  const dy = pt.y - camPipStartClientY;
   if (!camPipDragged && Math.hypot(dx, dy) < 4) return;
   camPipDragged = true;
-  const rect = camPip.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  const pipW = camPip.offsetWidth || 144;
+  const pipH = camPip.offsetHeight || 88;
+  const maxLeft = Math.max(8, getViewW() - pipW - 8);
+  const maxTop = Math.max(8, getViewH() - pipH - 8);
   const nextLeft = THREE.MathUtils.clamp(camPipStartLeft + dx, 8, maxLeft);
   const nextTop = THREE.MathUtils.clamp(camPipStartTop + dy, 8, maxTop);
   camPip.style.left = `${Math.round(nextLeft)}px`;
@@ -2198,13 +2288,15 @@ function handleLiveGesture(nowMs: number) {
     return;
   }
 
-  // ACT 2: FINALE CHARGE (✊ 并拢蓄力 -> 🖐 张开引爆!)
+  // ACT 2: FINALE CHARGE (keeps glowing "1" intact while holding ☝️ 1 -> contracts into orb ONLY when user clenches ✊ -> bursts on 🖐!)
   if (storyAct === 'FINALE_CHARGE') {
     if (g.gesture === 'FIST' && !finaleFistCharged) {
       finaleFistCharged = true;
+      hologramSystem.setChargeOrbMode();
       soundEngine.playChime();
       updateCeremonyUI();
-    } else if (g.gesture === 'OPEN_PALM' && finaleFistCharged && nowMs - lastActionMs > 450) {
+      setStatusPill('⚡ 已收拢蓄力！立刻 🖐 张开五指引爆烟花');
+    } else if (g.gesture === 'OPEN_PALM' && finaleFistCharged && nowMs - lastActionMs > 420) {
       lastActionMs = nowMs;
       runFireworkShowIntoStarSea();
     }
@@ -2451,27 +2543,31 @@ canvas.addEventListener('pointerdown', (e) => {
   if (storyAct === 'INTRO' || storyAct === 'INTRO_OPENING' || pinchStartDist > 0) return;
   soundEngine.unlock();
   sheepPopover.classList.add('hidden');
+  const pt = mapClientPoint(e.clientX, e.clientY);
   pointerDown = true;
   pointerDragged = false;
-  downX = e.clientX;
-  downY = e.clientY;
-  lastDragX = e.clientX;
-  lastDragY = e.clientY;
+  downX = pt.x;
+  downY = pt.y;
+  lastDragX = pt.x;
+  lastDragY = pt.y;
 });
 
 window.addEventListener('pointermove', (e) => {
   if (pinchStartDist > 0) return;
-  const nx = e.clientX / window.innerWidth;
-  const ny = e.clientY / window.innerHeight;
+  const pt = mapClientPoint(e.clientX, e.clientY);
+  const vw = getViewW();
+  const vh = getViewH();
+  const nx = pt.x / Math.max(1, vw);
+  const ny = pt.y / Math.max(1, vh);
   const now = performance.now();
 
   // In Scene 3 (Meteor Odyssey): Touch or Mouse Drag acts as an intuitive zero-anchored 4-way flight joystick!
   if (sceneManager.getActiveScene() === 'meteor' && storyAct === 'STAR_SEA') {
     const mPhase = sceneManager.meteorOdyssey.getPhase();
     if (pointerDown && mPhase !== 'EPILOGUE' && mPhase !== 'RETURN_FLIGHT') {
-      const span = Math.max(80, Math.min(window.innerWidth, window.innerHeight) * 0.24);
-      const sx = THREE.MathUtils.clamp((e.clientX - downX) / span, -1, 1);
-      const sy = THREE.MathUtils.clamp((e.clientY - downY) / span, -1, 1);
+      const span = Math.max(80, Math.min(vw, vh) * 0.24);
+      const sx = THREE.MathUtils.clamp((pt.x - downX) / span, -1, 1);
+      const sy = THREE.MathUtils.clamp((pt.y - downY) / span, -1, 1);
       sceneManager.meteorOdyssey.setSteeringInput(sx, sy);
     }
     return;
@@ -2483,9 +2579,9 @@ window.addEventListener('pointermove', (e) => {
   }
 
   if (!pointerDown) return;
-  const dx = e.clientX - lastDragX;
-  const dy = e.clientY - lastDragY;
-  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+  const dx = pt.x - lastDragX;
+  const dy = pt.y - lastDragY;
+  if (Math.hypot(pt.x - downX, pt.y - downY) > 6) {
     pointerDragged = true;
     if (sceneManager.isFocusingBlessing()) {
       sceneManager.clearFocusedBlessing();
@@ -2496,8 +2592,8 @@ window.addEventListener('pointermove', (e) => {
   const minPitch = sceneManager.getActiveScene() === 'village' ? -0.22 : -0.42;
   camState.targetYaw -= dx * 0.0062;
   camState.targetPitch = THREE.MathUtils.clamp(camState.targetPitch + dy * 0.0045, minPitch, 0.54);
-  lastDragX = e.clientX;
-  lastDragY = e.clientY;
+  lastDragX = pt.x;
+  lastDragY = pt.y;
 });
 
 let lanternSheepCycle = 0;
@@ -2534,8 +2630,9 @@ window.addEventListener('pointerup', (e) => {
   }
   if (pointerDragged || storyAct === 'INTRO') return;
 
-  const nx = e.clientX / window.innerWidth;
-  const ny = e.clientY / window.innerHeight;
+  const pt = mapClientPoint(e.clientX, e.clientY);
+  const nx = pt.x / Math.max(1, getViewW());
+  const ny = pt.y / Math.max(1, getViewH());
 
   // 1) Clicking ANY drifting Sky Lantern (孔明灯) immediately detonates it into a Neon-Line + Particle Sheep Firework!
   const clickRay = new THREE.Raycaster();

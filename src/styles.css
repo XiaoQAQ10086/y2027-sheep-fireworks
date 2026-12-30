@@ -2324,191 +2324,241 @@ body,
   }
 }
 
-@media (max-width: 720px) {
-  .intro-eyebrow {
-    font-size: clamp(18px, 5.4vw, 22px);
-    letter-spacing: 0.08em;
-  }
-  .intro-to {
-    font-size: 12px;
-    margin-bottom: 16px;
-  }
-  .velvet-envelope {
-    width: min(320px, calc(100vw - 36px));
-    height: 192px;
-    margin-bottom: 18px;
-  }
-  .wax-seal-knob {
-    width: 58px;
-    height: 58px;
-    left: 14px;
-  }
-  .wax-seal-year {
-    font-size: 13.5px;
-  }
-  .ribbon-cue {
-    font-size: 10.5px;
-    left: 58%;
-  }
-  .intro-hint {
-    font-size: 11.5px;
-    line-height: 1.5;
-  }
-  .top-pill {
-    top: max(10px, env(safe-area-inset-top));
-    right: 10px;
-    max-width: 62vw;
-    padding: 5px 10px;
-    font-size: 11px;
-  }
-  .back-village-pill {
-    top: max(26px, calc(env(safe-area-inset-top) + 18px));
-    left: 10px;
-    padding: 6px 11px;
-    font-size: 11.5px;
-  }
-  .ceremony-hud {
-    top: auto;
-    bottom: 78px;
-    width: min(360px, 92vw);
-    padding: 10px 12px;
-  }
-  .ceremony-prompt {
-    font-size: 12px;
-  }
-  .stage-toast {
-    top: 58px;
-    max-width: 88vw;
-    font-size: 12px;
-    padding: 7px 14px;
-    text-align: center;
-  }
-  .cam-pip {
-    width: 148px;
-    height: 84px;
-    right: 10px;
-    bottom: 116px;
-  }
-  .bottom-dock {
-    padding: 6px 10px;
-    gap: 5px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-  }
-  .dock-btn {
-    padding: 6px 10px;
-    font-size: 11.5px;
-    flex-shrink: 0;
-  }
-  .dock-btn.icon-only {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-  }
-  .palette-dots {
-    flex-shrink: 0;
-  }
-  .meteor-touch-controls {
-    bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px));
-    gap: 8px;
-  }
-  .meteor-ctrl-btn {
-    padding: 7px 13px;
-    font-size: 12px;
-  }
-  .fps-meter {
+/* ================= Software-Forced Landscape Mode (Works even with OS Rotation Lock ON, WeChat & iOS!) ================= */
+.soft-landscape-exit-btn {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 63;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  background: rgba(8, 14, 34, 0.76);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+html.soft-landscape #app {
+  position: fixed;
+  top: 0;
+  left: 100vw;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: 0 0;
+  transform: rotate(90deg);
+  overflow: hidden;
+}
+
+/* ================= Unified Mobile PORTRAIT Layout (ZERO overlaps, ZERO clipped text!) ================= */
+@media (max-width: 768px) and (orientation: portrait) {
+  html:not(.soft-landscape) .fps-meter {
     top: 2px;
     left: 8px;
     font-size: 9px;
   }
-  .intro-fullscreen-btn {
-    top: max(48px, calc(env(safe-area-inset-top) + 42px));
-    right: 12px;
+  html:not(.soft-landscape) .rotate-landscape-guide {
+    top: max(6px, calc(env(safe-area-inset-top) + 2px));
+    padding: 5px 9px 5px 11px;
+    gap: 6px;
+    font-size: 11px;
+  }
+  html:not(.soft-landscape) .intro-fullscreen-btn {
+    top: max(12px, calc(env(safe-area-inset-top) + 8px));
+    right: 10px;
     padding: 6px 11px;
     font-size: 11.5px;
   }
-  .intro-content {
-    padding: 62px 12px 18px;
+  html:not(.soft-landscape) body.has-rotate-guide .intro-fullscreen-btn {
+    top: max(46px, calc(env(safe-area-inset-top) + 42px));
   }
-  .velvet-envelope {
-    width: min(350px, 88vw);
-    height: min(218px, 55vw);
-    margin: 10px 0 12px;
+  html:not(.soft-landscape) .intro-content {
+    padding: 54px 12px 16px;
   }
-  .wax-seal-knob {
-    width: 66px;
-    height: 66px;
+  html:not(.soft-landscape) .intro-eyebrow {
+    font-size: clamp(17px, 5vw, 22px);
+    letter-spacing: 0.08em;
   }
-  .wax-seal-year {
-    font-size: 15px;
+  html:not(.soft-landscape) .intro-to {
+    font-size: 12px;
+    margin-bottom: 10px;
   }
-  .envelope-ribbon-band {
-    height: 44px;
+  html:not(.soft-landscape) .velvet-envelope {
+    width: min(336px, 88vw);
+    height: min(206px, 54vw);
+    margin: 8px 0 12px;
   }
-  .ribbon-cue {
-    font-size: 11px;
+  html:not(.soft-landscape) .envelope-ribbon-band {
+    height: 42px;
   }
-  .intro-action-row .pill-btn {
-    padding: 9px 15px;
-    font-size: 12.5px;
+  html:not(.soft-landscape) .wax-seal-knob {
+    width: 60px;
+    height: 60px;
+    left: 14px;
   }
-  .back-village-pill {
-    top: max(46px, calc(env(safe-area-inset-top) + 40px));
+  html:not(.soft-landscape) .wax-seal-year {
+    font-size: 14px;
+  }
+  html:not(.soft-landscape) .ribbon-cue {
+    font-size: 10.5px;
+    left: 58%;
+  }
+  html:not(.soft-landscape) .intro-hint {
+    font-size: 11.5px;
+    line-height: 1.48;
+  }
+  html:not(.soft-landscape) .intro-action-row {
+    gap: 8px;
+  }
+  html:not(.soft-landscape) .intro-action-row .pill-btn {
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  /* Top row shifts down cleanly ONLY when rotate-guide banner is actually visible */
+  html:not(.soft-landscape) .back-village-pill {
+    top: max(10px, calc(env(safe-area-inset-top) + 6px));
     left: 10px;
     padding: 5px 10px;
     font-size: 11px;
-    max-width: 40vw;
-  }
-  .top-pill {
-    top: max(46px, calc(env(safe-area-inset-top) + 40px));
-    right: 10px;
-    padding: 4px 10px;
-    font-size: 10.5px;
-    max-width: 52vw;
+    max-width: 38vw;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .stage-toast {
-    top: max(84px, calc(env(safe-area-inset-top) + 78px));
-    max-width: 86vw;
+  html:not(.soft-landscape) .top-pill {
+    top: max(10px, calc(env(safe-area-inset-top) + 6px));
+    right: 10px;
+    padding: 5px 10px;
+    font-size: 10.5px;
+    max-width: 55vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html:not(.soft-landscape) .stage-toast {
+    top: max(46px, calc(env(safe-area-inset-top) + 42px));
+    max-width: 90vw;
     padding: 5px 12px;
     font-size: 11.5px;
+    line-height: 1.38;
+    text-align: center;
   }
-  /* Park hand skeleton radar cleanly under top-right pill -> ZERO overlap with center 3D model or bottom UI! */
-  .cam-pip {
-    top: max(82px, calc(env(safe-area-inset-top) + 76px));
+  html:not(.soft-landscape) .cam-pip {
+    top: max(84px, calc(env(safe-area-inset-top) + 78px));
     right: 10px;
     bottom: auto;
-    width: 120px;
-    height: 82px;
+    width: 146px;
+    height: 88px;
   }
-  .cam-pip.expanded {
-    width: min(240px, 68vw);
-    height: min(160px, 42vw);
+  html:not(.soft-landscape) body.has-rotate-guide .back-village-pill,
+  html:not(.soft-landscape) body.has-rotate-guide .top-pill {
+    top: max(46px, calc(env(safe-area-inset-top) + 42px));
   }
-  .ceremony-hud {
-    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
-    padding: 7px 12px;
-    gap: 5px;
-    max-width: 94vw;
+  html:not(.soft-landscape) body.has-rotate-guide .stage-toast {
+    top: max(82px, calc(env(safe-area-inset-top) + 78px));
   }
-  .ceremony-hud.dock-open {
-    bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  html:not(.soft-landscape) body.has-rotate-guide .cam-pip {
+    top: max(120px, calc(env(safe-area-inset-top) + 114px));
   }
-  .ceremony-prompt {
+  html:not(.soft-landscape) .cam-pip.expanded {
+    width: min(256px, 72vw);
+    height: min(168px, 46vw);
+  }
+  html:not(.soft-landscape) .cam-expand-btn,
+  html:not(.soft-landscape) .cam-mirror-btn {
+    width: 23px;
+    height: 23px;
     font-size: 11px;
+    top: 4px;
+    right: 4px;
   }
-  .c-step {
-    min-width: 24px;
-    height: 22px;
-    font-size: 11px;
+  html:not(.soft-landscape) .cam-mirror-btn {
+    right: 31px;
   }
-  /* Hide left code cascade on narrow portrait phones so 3D Floating Island & Wolf Castle get 100% unobstructed width */
-  .code-cascade {
+  html:not(.soft-landscape) .cam-pip-footer {
+    padding: 3px 6px;
+    gap: 4px;
+    font-size: 9.5px;
+  }
+  html:not(.soft-landscape) .cam-mirror-badge {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+  html:not(.soft-landscape) .code-cascade {
     display: none !important;
   }
-  /* Strictly single-row scrollable bottom dock -> NEVER wraps into 2 giant rows blocking the 3D scene! */
-  .bottom-dock {
+  html:not(.soft-landscape) .ceremony-hud {
+    top: auto;
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+    width: min(356px, 94vw);
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  html:not(.soft-landscape) .ceremony-hud.dock-open {
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+  }
+  html:not(.soft-landscape) .ceremony-prompt {
+    font-size: 11px;
+    text-align: center;
+    line-height: 1.35;
+  }
+  html:not(.soft-landscape) .c-step {
+    min-width: 26px;
+    height: 22px;
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  html:not(.soft-landscape) .meteor-touch-controls {
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+    gap: 8px;
+  }
+  html:not(.soft-landscape) .meteor-touch-controls.dock-open {
+    bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+  }
+  html:not(.soft-landscape) .meteor-ctrl-btn {
+    padding: 7px 12px;
+    font-size: 11.5px;
+  }
+  /* Balanced wrapping subtitles -> NEVER clip off left/right edges AND NEVER overlap Ceremony HUD or Dock! */
+  html:not(.soft-landscape) .lyrics-bar {
+    width: auto;
+    max-width: 92vw;
+    bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
+  }
+  html:not(.soft-landscape) .lyrics-bar.dock-open {
+    bottom: max(74px, calc(env(safe-area-inset-bottom) + 66px));
+  }
+  html:not(.soft-landscape) .lyrics-bar.raised {
+    bottom: max(74px, calc(env(safe-area-inset-bottom) + 66px));
+  }
+  html:not(.soft-landscape) .lyrics-bar.raised.dock-open {
+    bottom: max(124px, calc(env(safe-area-inset-bottom) + 116px));
+  }
+  html:not(.soft-landscape) .lyrics-bar.above-ceremony {
+    bottom: max(136px, calc(env(safe-area-inset-bottom) + 128px));
+  }
+  html:not(.soft-landscape) .lyrics-bar.above-popover {
+    bottom: max(176px, calc(env(safe-area-inset-bottom) + 168px));
+  }
+  html:not(.soft-landscape) .lyrics-zh {
+    font-size: clamp(13.5px, 3.8vw, 17.5px);
+    letter-spacing: 0.03em;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  html:not(.soft-landscape) .lyrics-en {
+    font-size: clamp(10px, 2.6vw, 12px);
+    letter-spacing: 0.01em;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  html:not(.soft-landscape) .bottom-dock {
+    bottom: max(8px, env(safe-area-inset-bottom));
     max-width: calc(100vw - 14px);
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -2518,32 +2568,57 @@ body,
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  .bottom-dock::-webkit-scrollbar {
-    display: none;
-  }
-  .bottom-dock .dock-btn {
+  html:not(.soft-landscape) .bottom-dock .dock-btn {
     flex-shrink: 0;
     padding: 5px 8px;
     font-size: 11px;
   }
-  .params-drawer,
-  .sheep-popover,
-  .wish-forge-dialog {
+  html:not(.soft-landscape) .bottom-dock .dock-btn.icon-only {
+    width: 30px;
+    height: 30px;
+  }
+  html:not(.soft-landscape) .palette-dots {
+    flex-shrink: 0;
+  }
+  html:not(.soft-landscape) .params-drawer,
+  html:not(.soft-landscape) .sheep-popover,
+  html:not(.soft-landscape) .wish-forge-dialog,
+  html:not(.soft-landscape) .diag-dialog {
     max-height: 76dvh;
     overflow-y: auto;
   }
-  .params-drawer {
+  html:not(.soft-landscape) .params-drawer {
     right: 8px;
     left: 8px;
     width: auto;
-    bottom: 66px;
+    bottom: 62px;
   }
-  .wish-grid-2 {
+  html:not(.soft-landscape) .wish-grid-2 {
     grid-template-columns: 1fr;
+  }
+  html:not(.soft-landscape) .epilogue-stage {
+    width: 92vw;
+    min-height: 220px;
+  }
+  html:not(.soft-landscape) .epilogue-line {
+    font-size: clamp(18px, 5vw, 28px);
+    letter-spacing: 0.08em;
+  }
+  html:not(.soft-landscape) .epilogue-finale-sub {
+    font-size: clamp(16px, 4.3vw, 24px);
+    letter-spacing: 0.1em;
+  }
+  html:not(.soft-landscape) .epilogue-finale-hero {
+    font-size: clamp(22px, 6vw, 34px);
+    letter-spacing: 0.08em;
+  }
+  html:not(.soft-landscape) .blessing-focus-card {
+    max-width: 90vw;
+    padding: 18px 20px;
   }
 }
 
-/* Mobile LANDSCAPE (e.g. 844x390 / 915x412 / 667x375 phones rotated sideways — width > 720px, height <= 540px!) */
+/* ================= Unified Mobile LANDSCAPE (Physical Landscape OR Software-Forced Landscape!) ================= */
 @media (max-height: 540px) and (orientation: landscape) {
   .fps-meter {
     top: 2px;
@@ -2551,24 +2626,23 @@ body,
     font-size: 9px;
   }
   .intro-fullscreen-btn {
-    top: 10px;
-    right: 12px;
-    padding: 6px 12px;
-    font-size: 11.5px;
+    top: 8px;
+    right: 10px;
+    padding: 5px 11px;
+    font-size: 11px;
   }
-  /* Balanced 2-column horizontal stage so Velvet Envelope + Buttons NEVER clip off 390px-tall screens! */
   .intro-content {
     display: grid;
-    grid-template-columns: auto minmax(240px, 380px);
+    grid-template-columns: auto minmax(230px, 370px);
     grid-template-rows: auto auto;
     grid-template-areas:
       "env head"
       "env foot";
     align-items: center;
     align-content: center;
-    gap: 6px 24px;
-    padding: 12px 18px;
-    max-width: 96vw;
+    gap: 4px 20px;
+    padding: 10px 16px;
+    max-width: 96%;
     text-align: left;
     overflow: hidden;
   }
@@ -2577,6 +2651,10 @@ body,
     align-items: flex-start;
     text-align: left;
   }
+  .intro-eyebrow {
+    font-size: clamp(15px, 2.5vw, 20px);
+    margin-bottom: 2px;
+  }
   .intro-footer {
     grid-area: foot;
     align-items: flex-start;
@@ -2584,97 +2662,107 @@ body,
   }
   .velvet-envelope {
     grid-area: env;
-    width: min(320px, 42vw);
-    height: min(198px, 56vh);
+    width: min(300px, 40vw);
+    height: min(186px, 54vh);
     margin: 0;
   }
   .envelope-ribbon-band {
-    height: 40px;
+    height: 36px;
   }
   .wax-seal-knob {
-    width: 60px;
-    height: 60px;
+    width: 54px;
+    height: 54px;
   }
   .wax-seal-year {
-    font-size: 14px;
+    font-size: 13px;
   }
   .ribbon-cue {
-    font-size: 10.5px;
+    font-size: 10px;
   }
   .intro-loader {
     width: 100%;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .intro-hint {
-    font-size: 11.5px;
-    margin: 4px 0 8px;
+    font-size: 11px;
+    margin: 3px 0 6px;
+    line-height: 1.4;
     text-align: left;
   }
   .intro-action-row {
     justify-content: flex-start;
-    gap: 8px;
+    gap: 7px;
   }
   .intro-action-row .pill-btn {
-    padding: 8px 14px;
-    font-size: 12px;
+    padding: 7px 12px;
+    font-size: 11.5px;
   }
   .back-village-pill {
-    top: 10px;
-    left: 12px;
-    padding: 5px 11px;
-    font-size: 11px;
+    top: 8px;
+    left: 10px;
+    padding: 4px 10px;
+    font-size: 10.5px;
   }
   .top-pill {
-    top: 10px;
-    right: 12px;
-    padding: 4px 11px;
-    font-size: 11px;
-    max-width: 50vw;
+    top: 8px;
+    right: 10px;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    max-width: 48vw;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .stage-toast {
-    top: 42px;
-    padding: 4px 12px;
-    font-size: 11.5px;
-    max-width: 72vw;
+    top: 40px;
+    padding: 4px 11px;
+    font-size: 11px;
+    max-width: 62vw;
+    text-align: center;
   }
-  /* Compact top-right hand radar below top-pill -> zero overlap with 3D model or bottom controls! */
   .cam-pip {
-    top: 42px;
+    top: 40px;
     right: 10px;
     bottom: auto;
-    width: 114px;
-    height: 70px;
+    width: 138px;
+    height: 80px;
   }
   .cam-pip.expanded {
-    width: 196px;
-    height: 120px;
+    width: 214px;
+    height: 128px;
   }
-  /* Ultra-compact non-blocking code strip on left edge */
-  .code-cascade {
-    top: 42px;
-    left: 8px;
-    width: 164px;
-    height: calc(100vh - 96px);
-    opacity: 0.22;
-  }
-  .code-cascade-mascot {
-    width: 52px;
-    bottom: 8px;
+  .cam-expand-btn,
+  .cam-mirror-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 10.5px;
+    top: 4px;
     right: 4px;
   }
-  .code-cascade-track {
+  .cam-mirror-btn {
+    right: 30px;
+  }
+  .cam-pip-footer {
+    padding: 2px 6px;
+    gap: 4px;
     font-size: 9px;
   }
+  .cam-mirror-badge {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+  /* Keep widescreen 3D Floating Island & Cosmic Scale 100% unobstructed on compact landscape phones */
+  .code-cascade {
+    display: none !important;
+  }
   .ceremony-hud {
-    bottom: 16px;
-    padding: 5px 12px;
+    bottom: 12px;
+    padding: 5px 10px;
     gap: 3px;
+    max-width: 92vw;
   }
   .ceremony-hud.dock-open {
-    bottom: 60px;
+    bottom: 54px;
   }
   .ceremony-prompt {
     font-size: 10.5px;
@@ -2683,24 +2771,30 @@ body,
     min-width: 24px;
     height: 20px;
     font-size: 10.5px;
+    padding: 0 5px;
+  }
+  .mini-pill {
+    font-size: 10px;
+    padding: 2px 8px;
   }
   .meteor-touch-controls {
-    bottom: 18px;
+    bottom: 14px;
+    gap: 8px;
   }
   .meteor-touch-controls.dock-open {
-    bottom: 60px;
+    bottom: 56px;
   }
   .meteor-ctrl-btn {
-    padding: 6px 12px;
-    font-size: 11.5px;
+    padding: 5px 11px;
+    font-size: 11px;
   }
-  /* Keep bilingual subtitles sleek & low in landscape so they NEVER cover Wolf Castle or Sheep! */
+  /* Strict vertical clearance above Ceremony HUD / Meteor Controls / Dock -> ZERO overlap! */
   .lyrics-bar {
     bottom: 14px;
-    max-width: 82vw;
+    max-width: 84vw;
   }
   .lyrics-bar.dock-open {
-    bottom: 58px;
+    bottom: 56px;
   }
   .lyrics-bar.raised {
     bottom: 56px;
@@ -2709,19 +2803,22 @@ body,
     bottom: 98px;
   }
   .lyrics-bar.above-ceremony {
-    bottom: 92px;
+    bottom: 114px;
   }
   .lyrics-bar.above-popover {
-    bottom: 102px;
+    bottom: 124px;
   }
   .lyrics-zh {
-    font-size: clamp(14px, 2.2vw, 19px);
+    font-size: clamp(13px, 2.1vw, 17px);
+    white-space: normal;
+    text-wrap: balance;
   }
   .lyrics-en {
-    font-size: clamp(10px, 1.3vw, 12.5px);
+    font-size: clamp(9.5px, 1.3vw, 11.5px);
+    white-space: normal;
   }
   .bottom-dock {
-    bottom: 8px;
+    bottom: 6px;
     max-width: calc(100vw - 16px);
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -2729,27 +2826,318 @@ body,
     gap: 4px;
     scrollbar-width: none;
   }
-  .bottom-dock::-webkit-scrollbar {
-    display: none;
-  }
   .bottom-dock .dock-btn {
     flex-shrink: 0;
     padding: 4px 8px;
-    font-size: 11px;
+    font-size: 10.5px;
   }
-  /* Anchor drawers/popovers cleanly inside 390px height with scroll so headers NEVER clip off top! */
+  .bottom-dock .dock-btn.icon-only {
+    width: 28px;
+    height: 28px;
+  }
   .params-drawer,
   .sheep-popover {
-    top: 42px;
-    bottom: 54px;
-    max-height: calc(100dvh - 96px);
+    top: 38px;
+    bottom: 50px;
+    max-height: calc(100dvh - 88px);
     overflow-y: auto;
   }
   .wish-forge-dialog,
   .diag-dialog {
-    max-height: 90dvh;
+    max-height: calc(100dvh - 20px);
     overflow-y: auto;
   }
+  .epilogue-stage {
+    width: 88vw;
+    min-height: 180px;
+  }
+  .epilogue-line {
+    font-size: clamp(18px, 3vw, 28px);
+  }
+  .epilogue-finale-sub {
+    font-size: clamp(15px, 2.4vw, 22px);
+  }
+  .epilogue-finale-hero {
+    font-size: clamp(21px, 3.8vw, 34px);
+  }
+  .epilogue-skip-btn {
+    bottom: 14px;
+    padding: 6px 15px;
+    font-size: 11px;
+  }
+  .blessing-focus-card {
+    max-width: 80vw;
+    padding: 14px 20px;
+  }
+}
+
+/* Mirror ALL compact landscape rules identically when Software Landscape (.soft-landscape) is active! */
+html.soft-landscape .fps-meter {
+  top: 2px;
+  left: 84px;
+  font-size: 9px;
+}
+html.soft-landscape .intro-fullscreen-btn {
+  top: 8px;
+  right: 10px;
+  padding: 5px 11px;
+  font-size: 11px;
+}
+html.soft-landscape .intro-content {
+  display: grid;
+  grid-template-columns: auto minmax(230px, 360px);
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "env head"
+    "env foot";
+  align-items: center;
+  align-content: center;
+  gap: 4px 18px;
+  padding: 10px 16px;
+  max-width: 96%;
+  text-align: left;
+  overflow: hidden;
+}
+html.soft-landscape .intro-head {
+  grid-area: head;
+  align-items: flex-start;
+  text-align: left;
+}
+html.soft-landscape .intro-eyebrow {
+  font-size: 18px;
+  margin-bottom: 2px;
+}
+html.soft-landscape .intro-footer {
+  grid-area: foot;
+  align-items: flex-start;
+  text-align: left;
+}
+html.soft-landscape .velvet-envelope {
+  grid-area: env;
+  width: min(290px, 42%);
+  min-width: 240px;
+  height: 176px;
+  margin: 0;
+}
+html.soft-landscape .envelope-ribbon-band {
+  height: 36px;
+}
+html.soft-landscape .wax-seal-knob {
+  width: 52px;
+  height: 52px;
+}
+html.soft-landscape .wax-seal-year {
+  font-size: 12.5px;
+}
+html.soft-landscape .ribbon-cue {
+  font-size: 10px;
+}
+html.soft-landscape .intro-loader {
+  width: 100%;
+  margin-bottom: 4px;
+}
+html.soft-landscape .intro-hint {
+  font-size: 11px;
+  margin: 3px 0 6px;
+  line-height: 1.4;
+  text-align: left;
+}
+html.soft-landscape .intro-action-row {
+  justify-content: flex-start;
+  gap: 7px;
+}
+html.soft-landscape .intro-action-row .pill-btn {
+  padding: 7px 12px;
+  font-size: 11.5px;
+}
+html.soft-landscape .back-village-pill {
+  top: 8px;
+  left: 84px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+}
+html.soft-landscape .top-pill {
+  top: 8px;
+  right: 10px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  max-width: 46%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.soft-landscape .stage-toast {
+  top: 40px;
+  padding: 4px 11px;
+  font-size: 11px;
+  max-width: 62%;
+  text-align: center;
+}
+html.soft-landscape .cam-pip {
+  top: 40px;
+  right: 10px;
+  bottom: auto;
+  width: 138px;
+  height: 80px;
+}
+html.soft-landscape .cam-pip.expanded {
+  width: 214px;
+  height: 128px;
+}
+html.soft-landscape .cam-expand-btn,
+html.soft-landscape .cam-mirror-btn {
+  width: 22px;
+  height: 22px;
+  font-size: 10.5px;
+  top: 4px;
+  right: 4px;
+}
+html.soft-landscape .cam-mirror-btn {
+  right: 30px;
+}
+html.soft-landscape .cam-pip-footer {
+  padding: 2px 6px;
+  gap: 4px;
+  font-size: 9px;
+}
+html.soft-landscape .cam-mirror-badge {
+  font-size: 8.5px;
+  padding: 1px 4px;
+}
+html.soft-landscape .code-cascade {
+  display: none !important;
+}
+html.soft-landscape .ceremony-hud {
+  bottom: 12px;
+  padding: 5px 10px;
+  gap: 3px;
+  max-width: 92%;
+}
+html.soft-landscape .ceremony-hud.dock-open {
+  bottom: 54px;
+}
+html.soft-landscape .ceremony-prompt {
+  font-size: 10.5px;
+}
+html.soft-landscape .c-step {
+  min-width: 24px;
+  height: 20px;
+  font-size: 10.5px;
+  padding: 0 5px;
+}
+html.soft-landscape .mini-pill {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+html.soft-landscape .meteor-touch-controls {
+  bottom: 14px;
+  gap: 8px;
+}
+html.soft-landscape .meteor-touch-controls.dock-open {
+  bottom: 56px;
+}
+html.soft-landscape .meteor-ctrl-btn {
+  padding: 5px 11px;
+  font-size: 11px;
+}
+html.soft-landscape .lyrics-bar {
+  bottom: 14px;
+  max-width: 84%;
+}
+html.soft-landscape .lyrics-bar.dock-open {
+  bottom: 56px;
+}
+html.soft-landscape .lyrics-bar.raised {
+  bottom: 56px;
+}
+html.soft-landscape .lyrics-bar.raised.dock-open {
+  bottom: 98px;
+}
+html.soft-landscape .lyrics-bar.above-ceremony {
+  bottom: 114px;
+}
+html.soft-landscape .lyrics-bar.above-popover {
+  bottom: 124px;
+}
+html.soft-landscape .lyrics-zh {
+  font-size: 15px;
+  white-space: normal;
+  text-wrap: balance;
+}
+html.soft-landscape .lyrics-en {
+  font-size: 10.5px;
+  white-space: normal;
+}
+html.soft-landscape .bottom-dock {
+  bottom: 6px;
+  max-width: calc(100% - 16px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 4px 8px;
+  gap: 4px;
+  scrollbar-width: none;
+}
+html.soft-landscape .bottom-dock .dock-btn {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 10.5px;
+}
+html.soft-landscape .bottom-dock .dock-btn.icon-only {
+  width: 28px;
+  height: 28px;
+}
+html.soft-landscape .params-drawer,
+html.soft-landscape .sheep-popover {
+  top: 38px;
+  bottom: 50px;
+  max-height: calc(100% - 88px);
+  overflow-y: auto;
+}
+html.soft-landscape .wish-forge-dialog,
+html.soft-landscape .diag-dialog {
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+}
+html.soft-landscape .cosmic-plaque-hud {
+  width: min(316px, 44%);
+  padding: 10px 13px 11px 11px;
+  gap: 10px;
+  border-radius: 14px;
+}
+html.soft-landscape .cosmic-plaque-meta {
+  font-size: 10.5px;
+}
+html.soft-landscape .cosmic-plaque-title {
+  font-size: 19px;
+}
+html.soft-landscape .cosmic-plaque-sub {
+  font-size: 10px;
+}
+html.soft-landscape .cosmic-plaque-fact {
+  font-size: 12.5px;
+  line-height: 1.44;
+}
+html.soft-landscape .epilogue-stage {
+  width: 88%;
+  min-height: 180px;
+}
+html.soft-landscape .epilogue-line {
+  font-size: 22px;
+}
+html.soft-landscape .epilogue-finale-sub {
+  font-size: 18px;
+}
+html.soft-landscape .epilogue-finale-hero {
+  font-size: 26px;
+}
+html.soft-landscape .epilogue-skip-btn {
+  bottom: 14px;
+  padding: 6px 15px;
+  font-size: 11px;
+}
+html.soft-landscape .blessing-focus-card {
+  max-width: 80%;
+  padding: 14px 20px;
 }
 
 .bottom-dock:hover,

@@ -1,9 +1,15 @@
 import { BGM_ENABLED_IN_EDITION } from '../edition';
 import { getAcceleratedAssetUrls } from '../utils/cdnMirrors';
+import { diagLog, diagWarn } from '../utils/diagLogger';
+
+interface WeixinJSBridgeLike {
+  invoke: (api: string, params: Record<string, unknown>, cb: () => void) => void;
+}
 
 /**
  * Audio Engine:
  * - Web Edition: Real high-clarity looping BGM playback (`./audio/bgm.mp3` — 《我们都有光明的未来》 / embedded base64)
+ *   with WeChat (MicroMessenger) X5/WKWebView compatibility (no CORS crossOrigin block, playsinline, WeixinJSBridge unlock, stall failover)
  * - Classroom Edition: BGM completely disabled (never fetches/plays bgm.mp3); keeps crisp Web Audio firework/chime SFX
  * - Exposes exact playback timestamp `getBgmTime()` & `isBgmPlaying()` for beat-synced bilingual subtitles
  */
@@ -14,22 +20,127 @@ export class SoundEngine {
   private bgmAllowed = false;
   private bgmAudio: HTMLAudioElement | null = null;
   private bgmFailed = false;
+  private bgmCandidates: string[] = [];
   private bgmSourceIdx = 0;
   private bgmTargetVol = 0.56;
+  private bgmStallTimer: number | null = null;
+  private wechatHookInstalled = false;
+
+  private isWeChatBrowser(): boolean {
+    return /MicroMessenger/i.test(navigator.userAgent);
+  }
+
+  private clearBgmStallTimer() {
+    if (this.bgmStallTimer !== null) {
+      window.clearTimeout(this.bgmStallTimer);
+      this.bgmStallTimer = null;
+    }
+  }
+
+  private switchToNextBgmCandidate(reason: string) {
+    this.clearBgmStallTimer();
+    if (!this.bgmAudio) return;
+    if (this.bgmSourceIdx + 1 < this.bgmCandidates.length) {
+      this.bgmSourceIdx++;
+      const nextSrc = this.bgmCandidates[this.bgmSourceIdx];
+      diagWarn('AUDIO', `BGM failover (${reason}) -> #${this.bgmSourceIdx + 1}`, nextSrc);
+      this.bgmAudio.src = nextSrc;
+      this.bgmAudio.load();
+      if (this.enabled && this.bgmAllowed) {
+        this.attemptBgmPlay();
+      }
+    } else {
+      diagWarn('AUDIO', `All BGM candidates exhausted (${reason})`);
+      this.bgmFailed = true;
+    }
+  }
+
+  private installWeChatAndGestureResumeHooks() {
+    if (this.wechatHookInstalled) return;
+    this.wechatHookInstalled = true;
+
+    const tryResume = () => {
+      if (!this.enabled || !this.bgmAllowed || !this.bgmAudio || this.bgmFailed) return;
+      if (this.bgmAudio.paused || this.bgmAudio.ended) {
+        this.attemptBgmPlay();
+      }
+    };
+
+    document.addEventListener('WeixinJSBridgeReady', tryResume, false);
+    window.addEventListener('touchstart', tryResume, { passive: true });
+    window.addEventListener('click', tryResume, { passive: true });
+  }
+
+  private attemptBgmPlay() {
+    const audio = this.bgmAudio;
+    if (!audio || !this.enabled || !this.bgmAllowed || this.bgmFailed) return;
+    audio.loop = true;
+    audio.volume = this.bgmTargetVol;
+
+    const runPlay = () => {
+      if (!this.enabled || !this.bgmAllowed || !this.bgmAudio) return;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          diagWarn('AUDIO', 'bgm.play() deferred by browser policy', err);
+        });
+      }
+    };
+
+    // Official WeChat iOS/Android audio unlock via WeixinJSBridge.invoke('getNetworkType')
+    const wxBridge = (window as unknown as { WeixinJSBridge?: WeixinJSBridgeLike }).WeixinJSBridge;
+    if (this.isWeChatBrowser() && wxBridge?.invoke) {
+      try {
+        wxBridge.invoke('getNetworkType', {}, runPlay);
+      } catch {
+        runPlay();
+      }
+    } else {
+      runPlay();
+    }
+
+    // Arm a 7s stall watchdog: if current CDN mirror stalls in WeChat/mobile, automatically fail over to the next mirror!
+    this.clearBgmStallTimer();
+    if (audio.readyState < 2 && this.bgmSourceIdx + 1 < this.bgmCandidates.length) {
+      this.bgmStallTimer = window.setTimeout(() => {
+        if (this.bgmAudio && this.bgmAudio.readyState < 2 && this.enabled && this.bgmAllowed) {
+          this.switchToNextBgmCandidate('STALL_7S');
+        }
+      }, 7000);
+    }
+  }
 
   private ensureBgmAudio(): HTMLAudioElement | null {
     if (!BGM_ENABLED_IN_EDITION || !this.bgmAllowed) return null;
     if (this.bgmFailed) return null;
     if (this.bgmAudio) return this.bgmAudio;
 
+    this.installWeChatAndGestureResumeHooks();
     const embedded = (window as unknown as { __EMBEDDED_BGM_AUDIO__?: string }).__EMBEDDED_BGM_AUDIO__;
-    const candidates = embedded ? [embedded] : getAcceleratedAssetUrls('audio/bgm.mp3');
-    const src = candidates[Math.min(this.bgmSourceIdx, candidates.length - 1)];
-    const audio = new Audio(src);
-    audio.crossOrigin = 'anonymous';
+    this.bgmCandidates = embedded ? [embedded] : getAcceleratedAssetUrls('audio/bgm.mp3');
+    const src = this.bgmCandidates[Math.min(this.bgmSourceIdx, this.bgmCandidates.length - 1)];
+
+    // Mount real DOM <audio> WITHOUT crossOrigin='anonymous' (prevents WeChat X5/WKWebView silent CORS/Range rejection!)
+    const audio = document.createElement('audio');
+    audio.src = src;
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = this.bgmTargetVol;
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
+    audio.style.display = 'none';
+    document.body.appendChild(audio);
+
+    audio.addEventListener('canplay', () => {
+      this.clearBgmStallTimer();
+      diagLog('AUDIO', 'BGM ready', `src=#${this.bgmSourceIdx + 1} dur=${Math.round(audio.duration || 0)}s`);
+      if (this.enabled && this.bgmAllowed && audio.paused) {
+        this.attemptBgmPlay();
+      }
+    });
+    audio.addEventListener('playing', () => {
+      this.clearBgmStallTimer();
+    });
     audio.addEventListener('ended', () => {
       if (!this.enabled) return;
       try {
@@ -37,22 +148,10 @@ export class SoundEngine {
       } catch {
         audio.load();
       }
-      void audio.play().catch(() => {
-        // retry on next interaction if blocked
-      });
+      this.attemptBgmPlay();
     });
     audio.addEventListener('error', () => {
-      if (!embedded && this.bgmSourceIdx + 1 < candidates.length) {
-        this.bgmSourceIdx++;
-        audio.src = candidates[this.bgmSourceIdx];
-        audio.load();
-        if (this.enabled && this.bgmAllowed) {
-          void audio.play().catch(() => {});
-        }
-      } else {
-        this.bgmFailed = true;
-        this.bgmAudio = null;
-      }
+      this.switchToNextBgmCandidate('MEDIA_ERROR');
     });
     this.bgmAudio = audio;
     return audio;
@@ -151,8 +250,6 @@ export class SoundEngine {
     if (!BGM_ENABLED_IN_EDITION || !this.bgmAllowed || !this.enabled) return;
     const audio = this.ensureBgmAudio();
     if (!audio) return;
-    audio.loop = true;
-    audio.volume = this.bgmTargetVol;
     if (audio.paused || audio.ended) {
       if (audio.ended) {
         try {
@@ -161,9 +258,7 @@ export class SoundEngine {
           audio.load();
         }
       }
-      void audio.play().catch(() => {
-        // Browser autoplay policy — will start seamlessly on next tap/click/key!
-      });
+      this.attemptBgmPlay();
     }
   }
 

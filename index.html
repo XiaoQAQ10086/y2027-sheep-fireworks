@@ -35,10 +35,15 @@
       <!-- Gentle Dismissible Mobile Portrait -> Landscape Guidance Banner (auto-hides in Landscape!) -->
       <div id="rotate-landscape-guide" class="rotate-landscape-guide hidden" role="status">
         <span class="rotate-phone-ico">📱</span>
-        <span class="rotate-guide-text">建议横屏浏览，解锁最佳 3D 浮岛与全景视野</span>
-        <button id="btn-try-landscape" class="rotate-guide-btn" type="button">横屏</button>
+        <span class="rotate-guide-text">建议横屏体验 3D 全景</span>
+        <button id="btn-try-landscape" class="rotate-guide-btn" type="button">切换横屏</button>
         <button id="btn-dismiss-landscape" class="rotate-guide-close" type="button" aria-label="关闭提示">✕</button>
       </div>
+
+      <!-- Exit Software-Forced Landscape Pill (ONLY shown when system rotation lock required software landscape!) -->
+      <button id="btn-exit-soft-landscape" class="soft-landscape-exit-btn hidden" type="button" title="退出强制横屏">
+        ↩ 竖屏
+      </button>
 
       <!-- ACT 0: Midnight-Sapphire Velvet & Embossed Gold-Foil Ribbon Envelope (鎏金丝带星夜信封) -->
       <div id="intro-overlay" class="intro-overlay">

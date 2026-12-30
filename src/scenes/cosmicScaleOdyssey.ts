@@ -2407,8 +2407,11 @@ export class CosmicScaleOdysseySystem {
     // Determine which side of the viewport keeps the plaque 100% unobstructed by the planet & UI!
     this.tmpPlanetNdc.copy(this.tmpPlanetWorld).project(camera);
     const persp = camera as THREE.PerspectiveCamera;
-    const aspect = persp.aspect || window.innerWidth / Math.max(1, window.innerHeight);
-    const isPortrait = aspect < 0.85;
+    const softLand = document.documentElement.classList.contains('soft-landscape');
+    const effVw = softLand ? window.innerHeight : window.innerWidth;
+    const effVh = softLand ? window.innerWidth : window.innerHeight;
+    const aspect = persp.aspect || effVw / Math.max(1, effVh);
+    const isPortrait = !softLand && aspect < 0.85;
     const targetSide = isPortrait ? 0 : this.tmpPlanetNdc.x <= 0.16 ? 1 : -1;
     this.plaqueSideSmooth[index] =
       (this.plaqueSideSmooth[index] ?? 1) +
@@ -2424,7 +2427,7 @@ export class CosmicScaleOdysseySystem {
     const halfW = halfH * aspect;
 
     // Safe screen anchor: well clear of top pills, left code cascade, and bottom lyrics!
-    const isCompactLandscape = !isPortrait && window.innerHeight <= 540;
+    const isCompactLandscape = !isPortrait && effVh <= 540;
     const offX = isPortrait ? 0 : halfW * (isCompactLandscape ? 0.40 : 0.44) * this.plaqueSideSmooth[index];
     const offY = isPortrait ? halfH * 0.36 : halfH * (isCompactLandscape ? 0.06 : 0.12);
 
@@ -2471,8 +2474,8 @@ export class CosmicScaleOdysseySystem {
 
     if (ln) {
       // Map the actual responsive Retina HUD card half-extents into world units at readDist so the 3D laser touches its rim!
-      const vw = Math.max(320, window.innerWidth);
-      const vh = Math.max(320, window.innerHeight);
+      const vw = Math.max(320, effVw);
+      const vh = Math.max(320, effVh);
       const cardPxW = isPortrait ? Math.min(340, vw * 0.88) : isCompactLandscape ? Math.min(316, vw * 0.44) : Math.min(410, vw * 0.36);
       const cardPxH = isPortrait ? 132 : isCompactLandscape ? 122 : 162;
       const halfCardWorldW = (cardPxW / vw) * halfW;

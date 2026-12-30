@@ -16,6 +16,7 @@ export class HologramSystem {
   public readonly group = new THREE.Group();
   private readonly geometry: THREE.BufferGeometry;
   private readonly material: THREE.ShaderMaterial;
+  private readonly pointsMesh: THREE.Points;
 
   private readonly positions = new Float32Array(HOLOGRAM_COUNT * 3);
   private readonly colors = new Float32Array(HOLOGRAM_COUNT * 3);
@@ -45,6 +46,7 @@ export class HologramSystem {
     const points = new THREE.Points(this.geometry, this.material);
     points.frustumCulled = false;
     points.renderOrder = 3;
+    this.pointsMesh = points;
     this.group.add(points);
 
     // Initialize into a dreamy golden-blue starry halo
@@ -77,6 +79,8 @@ export class HologramSystem {
   public setAmbientMode(snap = false) {
     this.mode = 'ambient';
     this.material.depthWrite = false;
+    this.material.depthTest = true;
+    this.pointsMesh.renderOrder = 3;
     for (let i = 0; i < HOLOGRAM_COUNT; i++) {
       const i3 = i * 3;
       const u = Math.random();
@@ -109,6 +113,9 @@ export class HologramSystem {
   public morphToCloud(cloud: ShapeCloud, mode: 'sheep' | 'text', customScale?: number) {
     this.mode = mode;
     this.material.depthWrite = false;
+    // Countdown numerals ('text') ALWAYS render cleanly above Wolf Castle spires & Village Gate on every phone/desktop angle!
+    this.material.depthTest = mode !== 'text';
+    this.pointsMesh.renderOrder = mode === 'text' ? 14 : 3;
     const s = customScale ?? this.scale;
     const pts = cloud.points;
     const len = pts.length;
@@ -155,6 +162,8 @@ export class HologramSystem {
   public setChargeOrbMode() {
     this.mode = 'text';
     this.material.depthWrite = false;
+    this.material.depthTest = false;
+    this.pointsMesh.renderOrder = 14;
     for (let i = 0; i < HOLOGRAM_COUNT; i++) {
       const i3 = i * 3;
       const u = Math.random();
