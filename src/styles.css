@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --glass-bg: rgba(9, 14, 34, 0.52);
   --glass-bg-strong: rgba(11, 16, 38, 0.86);
   --glass-border: rgba(255, 255, 255, 0.14);
@@ -855,7 +856,7 @@ body,
   position: fixed;
   right: 16px;
   bottom: 74px;
-  z-index: 22;
+  z-index: 57;
   width: 240px;
   height: 135px;
   border-radius: 14px;
@@ -863,7 +864,18 @@ body,
   background: #040818;
   border: 1px solid rgba(56, 189, 248, 0.42);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   transition: width 0.25s ease, height 0.25s ease, opacity 0.3s ease;
+}
+
+.cam-pip.dragging {
+  cursor: grabbing;
+  transition: none !important;
+  border-color: rgba(125, 211, 252, 0.78);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68), 0 0 0 1.5px rgba(56, 189, 248, 0.52);
 }
 
 .cam-pip.expanded {
@@ -875,15 +887,16 @@ body,
   position: absolute;
   top: 6px;
   right: 6px;
-  z-index: 4;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(4, 8, 24, 0.72);
+  z-index: 6;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(4, 8, 24, 0.78);
   color: #e0f2fe;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
+  touch-action: manipulation;
   display: grid;
   place-items: center;
 }
@@ -1106,7 +1119,7 @@ body,
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 42;
+  z-index: 64;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1831,18 +1844,15 @@ body,
   justify-content: center;
   gap: 20px;
   opacity: 0;
-  transform: translateY(16px);
-  filter: blur(8px);
+  transform: translateY(16px) scale(0.985);
   transition:
-    opacity 1.45s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 1.45s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 1.45s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 1.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .epilogue-card.show {
   opacity: 1;
-  transform: translateY(0);
-  filter: blur(0px);
+  transform: translateY(0) scale(1);
 }
 
 .epilogue-eyebrow {
@@ -1852,24 +1862,25 @@ body,
   letter-spacing: 0.36em;
   text-transform: uppercase;
   color: #e0f2fe;
+  -webkit-text-fill-color: #e0f2fe;
   text-shadow:
     0 2px 6px rgba(2, 6, 23, 0.98),
     0 0 18px rgba(2, 6, 23, 0.95);
 }
 
 .epilogue-line {
-  font-family: "Songti SC", "Noto Serif SC", "STSong", "PingFang SC", "Microsoft YaHei", serif;
-  font-size: clamp(28px, 4.0vw, 52px);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Serif SC", "Songti SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(24px, 4.0vw, 52px);
   font-weight: 700;
   letter-spacing: 0.14em;
   line-height: 1.62;
   color: #ffffff;
-  -webkit-text-stroke: 0.5px rgba(2, 6, 23, 0.55);
+  -webkit-text-fill-color: #ffffff;
   text-shadow:
     0 2px 6px rgba(2, 6, 23, 1),
     0 4px 20px rgba(2, 6, 23, 0.98),
-    0 0 38px rgba(2, 6, 23, 0.95),
-    0 0 26px rgba(125, 211, 252, 0.35);
+    0 0 36px rgba(2, 6, 23, 0.95),
+    0 0 24px rgba(125, 211, 252, 0.38);
 }
 
 .epilogue-finale {
@@ -1877,12 +1888,12 @@ body,
 }
 
 .epilogue-finale-sub {
-  font-family: "Songti SC", "Noto Serif SC", "STSong", "PingFang SC", serif;
-  font-size: clamp(22px, 2.9vw, 38px);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Serif SC", "Songti SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(20px, 2.9vw, 38px);
   font-weight: 600;
-  letter-spacing: 0.18em;
-  color: #ffffff;
-  -webkit-text-stroke: 0.4px rgba(2, 6, 23, 0.52);
+  letter-spacing: 0.16em;
+  color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
   text-shadow:
     0 2px 6px rgba(2, 6, 23, 1),
     0 4px 20px rgba(2, 6, 23, 0.98),
@@ -1890,20 +1901,43 @@ body,
 }
 
 .epilogue-finale-hero {
-  font-family: "Songti SC", "Noto Serif SC", "STSong", "PingFang SC", serif;
-  font-size: clamp(32px, 4.8vw, 62px);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Serif SC", "Songti SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(28px, 4.8vw, 62px);
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   line-height: 1.4;
-  background: linear-gradient(115deg, #ffffff 0%, #fef9c3 34%, #fde047 68%, #fffbeb 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter:
-    drop-shadow(0 2px 4px rgba(2, 6, 23, 1))
-    drop-shadow(0 5px 18px rgba(2, 6, 23, 0.98))
-    drop-shadow(0 0 30px rgba(2, 6, 23, 0.92))
-    drop-shadow(0 0 28px rgba(251, 191, 36, 0.44));
+  color: #fef08a;
+  -webkit-text-fill-color: #fef08a;
+  text-shadow:
+    0 2px 5px rgba(2, 6, 23, 1),
+    0 4px 18px rgba(2, 6, 23, 0.98),
+    0 0 30px rgba(2, 6, 23, 0.94),
+    0 0 26px rgba(251, 191, 36, 0.56),
+    0 0 54px rgba(250, 204, 21, 0.28);
+}
+
+/* Lightweight GPU-Composited Apple Liquid Glass for Mobile TBDR GPUs (0ms WebGL readback!) */
+.qg-lite #bottom-dock,
+.qg-lite #top-pill,
+.qg-lite #ceremony-hud,
+.qg-lite #stage-toast,
+.qg-lite #intro-start-btn,
+.qg-lite #intro-gesture-btn,
+.qg-lite #intro-fullscreen-btn,
+.qg-lite #btn-back-village,
+.qg-lite #btn-meteor-warp,
+.qg-lite #btn-goto-scale,
+.qg-lite #btn-epilogue-return {
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.qg-lite button:active {
+  transform: scale(0.955);
 }
 
 .epilogue-divider {

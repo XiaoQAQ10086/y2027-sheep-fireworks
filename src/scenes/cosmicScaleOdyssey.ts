@@ -511,14 +511,15 @@ function makeGasGiantTexture(bands: string[], hasRedSpot = false): THREE.CanvasT
 function create3DSpatialPlaque(info: CosmicScaleStageInfo): THREE.Group {
   const container = new THREE.Group();
 
-  const w = 1024, h = 408;
+  // Strict Power-Of-Two 1024x512 canvas -> 100% WebGL1/WebGL2 mipmap-compliant with ZERO mobile NPOT downscaling!
+  const w = 1024, h = 512;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
   // High-Contrast Obsidian Apple Liquid Glass Backing Card (100% readable even directly over a blazing Sun or Galaxy!)
-  const rx = 18, ry = 18, rw = w - 36, rh = h - 36, r = 34;
+  const rx = 20, ry = 20, rw = w - 40, rh = h - 40, r = 38;
   const drawRoundRect = (x: number, y: number, width: number, height: number, rad: number) => {
     ctx.beginPath();
     ctx.moveTo(x + rad, y);
@@ -537,11 +538,11 @@ function create3DSpatialPlaque(info: CosmicScaleStageInfo): THREE.Group {
   // Deep obsidian backdrop blocks bright stars/sun glare completely
   drawRoundRect(rx, ry, rw, rh, r);
   const bgGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
-  bgGrad.addColorStop(0, 'rgba(6, 11, 28, 0.90)');
-  bgGrad.addColorStop(0.55, 'rgba(8, 14, 34, 0.87)');
-  bgGrad.addColorStop(1, 'rgba(4, 8, 22, 0.92)');
+  bgGrad.addColorStop(0, 'rgba(5, 10, 26, 0.93)');
+  bgGrad.addColorStop(0.55, 'rgba(7, 13, 32, 0.90)');
+  bgGrad.addColorStop(1, 'rgba(4, 8, 22, 0.94)');
   ctx.fillStyle = bgGrad;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
   ctx.shadowBlur = 22;
   ctx.fill();
 
@@ -549,75 +550,80 @@ function create3DSpatialPlaque(info: CosmicScaleStageInfo): THREE.Group {
   ctx.shadowBlur = 0;
   ctx.save();
   ctx.clip();
-  const sheenGrad = ctx.createLinearGradient(rx, ry, rx, ry + 110);
-  sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  const sheenGrad = ctx.createLinearGradient(rx, ry, rx, ry + 120);
+  sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0.13)');
   sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
   ctx.fillStyle = sheenGrad;
-  ctx.fillRect(rx, ry, rw, 110);
+  ctx.fillRect(rx, ry, rw, 120);
   ctx.restore();
 
   // Luminous glass rim border
   drawRoundRect(rx + 1, ry + 1, rw - 2, rh - 2, r);
   const borderGrad = ctx.createLinearGradient(rx, ry, rx + rw, ry + rh);
-  borderGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+  borderGrad.addColorStop(0, 'rgba(230, 240, 255, 0.44)');
   borderGrad.addColorStop(0.45, info.accentHex);
-  borderGrad.addColorStop(1, 'rgba(255, 255, 255, 0.18)');
+  borderGrad.addColorStop(1, 'rgba(230, 240, 255, 0.20)');
   ctx.strokeStyle = borderGrad;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 3.0;
   ctx.stroke();
 
   // Left vertical glowing accent bar
-  const barGrad = ctx.createLinearGradient(0, 52, 0, 356);
+  const barGrad = ctx.createLinearGradient(0, 56, 0, 452);
   barGrad.addColorStop(0, '#fde047');
   barGrad.addColorStop(0.5, info.accentHex);
-  barGrad.addColorStop(1, 'rgba(56,189,248,0.18)');
+  barGrad.addColorStop(1, 'rgba(56,189,248,0.22)');
   ctx.fillStyle = barGrad;
   ctx.shadowColor = info.accentHex;
-  ctx.shadowBlur = 16;
-  drawRoundRect(48, 54, 9, 298, 5);
+  ctx.shadowBlur = 14;
+  drawRoundRect(52, 60, 10, 392, 5);
   ctx.fill();
 
   // Step + Scale Badge
   ctx.shadowBlur = 6;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-  ctx.font = '800 30px ui-monospace, "PingFang SC", sans-serif';
-  ctx.fillStyle = '#fde68a';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.94)';
+  ctx.font = '800 34px ui-monospace, "PingFang SC", "Noto Sans SC", sans-serif';
+  ctx.fillStyle = '#f8df86';
   const stepStr = `${String(info.index + 1).padStart(2, '0')} / ${COSMIC_SCALE_STAGES.length}   ·   ${info.scaleBadge}`;
-  ctx.fillText(stepStr, 80, 96);
+  ctx.fillText(stepStr, 86, 108);
 
-  // Giant Razor-Sharp Title
-  ctx.shadowBlur = 14;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
-  ctx.font = '900 80px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(info.title, 78, 190);
+  // Giant Razor-Sharp Title (luminance ~0.85 stays JUST under UnrealBloomPass threshold 0.86 -> ZERO stroke blur!)
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.96)';
+  ctx.font = '900 88px "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#e7effa';
+  ctx.fillText(info.title, 84, 212);
 
   // English Documentary Subtitle
-  ctx.shadowBlur = 6;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-  ctx.font = '700 26px "Segoe UI", sans-serif';
+  ctx.shadowBlur = 5;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.94)';
+  ctx.font = '700 30px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = info.accentHex;
-  ctx.fillText(info.subtitle, 82, 234);
+  ctx.fillText(info.subtitle, 88, 262);
 
-  // Crisp 2-line wrapped science description with dark halo contrast
-  ctx.shadowBlur = 8;
+  // Crisp wrapped science description sized for effortless mobile & desktop reading
+  ctx.shadowBlur = 6;
   ctx.shadowColor = 'rgba(0, 0, 0, 0.98)';
-  ctx.font = '600 32px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = '#f8fafc';
-  const maxChars = 25;
-  const l1 = info.fact.slice(0, maxChars);
-  const l2 = info.fact.slice(maxChars);
-  ctx.fillText(l1, 80, 294);
-  if (l2) ctx.fillText(l2, 80, 342);
+  ctx.font = '600 38px "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#e2ecf8';
+  const maxChars = 21;
+  const lines: string[] = [];
+  for (let start = 0; start < info.fact.length; start += maxChars) {
+    lines.push(info.fact.slice(start, start + maxChars));
+  }
+  lines.slice(0, 3).forEach((ln, idx) => {
+    ctx.fillText(ln, 86, 332 + idx * 54);
+  });
   ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
 
   const plaqueMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(13.6, 5.42),
+    new THREE.PlaneGeometry(13.6, 6.8),
     new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
@@ -1435,6 +1441,18 @@ export class CosmicScaleOdysseySystem {
 
   public setPixelRatio(ratio: number) {
     this.pixelRatioUniform.value = ratio;
+  }
+
+  public warmUpTextures(renderer: THREE.WebGLRenderer) {
+    const maxAniso = Math.min(8, Math.max(1, renderer.capabilities.getMaxAnisotropy()));
+    for (const pm of this.plaqueMeshes) {
+      const mat = (pm as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (mat?.map) {
+        mat.map.anisotropy = maxAniso;
+        mat.map.needsUpdate = true;
+        renderer.initTexture(mat.map);
+      }
+    }
   }
 
   public setActive(active: boolean) {
@@ -2364,11 +2382,14 @@ export class CosmicScaleOdysseySystem {
     const halfW = halfH * aspect;
 
     // Safe screen anchor: well clear of top pills, left code cascade, and bottom lyrics!
-    const offX = isPortrait ? 0 : halfW * 0.42 * this.plaqueSideSmooth[index];
-    const offY = isPortrait ? halfH * 0.30 : halfH * 0.14;
+    const isCompactLandscape = !isPortrait && window.innerHeight <= 540;
+    const offX = isPortrait ? 0 : halfW * (isCompactLandscape ? 0.38 : 0.42) * this.plaqueSideSmooth[index];
+    const offY = isPortrait ? halfH * 0.28 : halfH * (isCompactLandscape ? 0.08 : 0.14);
     const visualScale = isPortrait
-      ? Math.min(0.86, (halfW * 1.78) / 13.6)
-      : Math.min(1.04, (halfW * 0.86) / 13.6);
+      ? Math.min(0.96, (halfW * 1.84) / 13.6)
+      : isCompactLandscape
+        ? Math.min(0.92, (halfW * 0.96) / 13.6)
+        : Math.min(1.04, (halfW * 0.86) / 13.6);
 
     this.tmpDesiredPlaqueWorld
       .copy(camera.position)

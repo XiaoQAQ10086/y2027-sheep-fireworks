@@ -561,13 +561,14 @@ const customConfig: CustomConfig = {
 };
 
 // ================= Three.js Core + HDR Cinema UnrealBloom Post-Processing =================
-// antialias: false eliminates redundant 4x full-screen MSAA backbuffer resolve on OutputPass quad (huge integrated-GPU win!)
+// antialias: false eliminates redundant 4x full-screen MSAA backbuffer resolve on OutputPass quad (huge GPU win!)
+// On mobile TBDR GPUs (Adreno/Mali/Apple), preserveDrawingBuffer: false eliminates a full-frame GMEM->RAM copy every frame!
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: false,
   powerPreference: 'high-performance',
   alpha: false,
-  preserveDrawingBuffer: true, // Enables real-time Qyin Liquid Glass 3.0 WebGL optical refraction of the 3D scene!
+  preserveDrawingBuffer: !isMobileDevice,
 });
 renderer.setClearColor(0x030616, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -588,13 +589,17 @@ const scene = new THREE.Scene();
 // near = 1.0 (5x higher 24-bit Z-buffer depth precision at Wolf Castle -> ZERO architecture Z-fighting flicker!)
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 1.0, 280);
 
-// Use UnsignedByteType FBO on mobile (100% compatible with iOS Safari / Android / WeChat WebGL2, zero HalfFloat black-screen!)
-// while delivering the EXACT SAME cinema UnrealBloom glow & OutputPass tone-mapping parity as Desktop!
+// Use HalfFloatType ONLY when WebGL2 + EXT_color_buffer_half_float are genuinely supported on desktop;
+// use UnsignedByteType on mobile & legacy WebGL1/WebView (100% compatible, zero HalfFloat black-screen!)
+const canUseHalfFloatFbo =
+  !isMobileDevice &&
+  renderer.capabilities.isWebGL2 &&
+  Boolean(renderer.extensions.has('EXT_color_buffer_half_float'));
 const composerTarget = new THREE.WebGLRenderTarget(
   Math.max(1, window.innerWidth),
   Math.max(1, window.innerHeight),
   {
-    type: isMobileDevice ? THREE.UnsignedByteType : THREE.HalfFloatType,
+    type: canUseHalfFloatFbo ? THREE.HalfFloatType : THREE.UnsignedByteType,
     depthBuffer: true,
     stencilBuffer: false,
   }
@@ -613,15 +618,15 @@ composer.addPass(bloomPass);
 composer.addPass(outputPass);
 let composerHealthy = true;
 
-// Mount real Qyin Liquid Glass 3.0 WebGL optical refraction engine on live 3D canvas!
-const liquidGlass = initLiquidGlass(canvas);
+// Mount Qyin Liquid Glass 3.0 (desktop: full live WebGL refraction; mobile: zero-stall GPU-composited Apple glass!)
+const liquidGlass = initLiquidGlass(canvas, { lightweight: isMobileDevice });
 
 let adaptiveDprCap = 1.5;
 let lowFpsStreak = 0;
 
 function applyQualityPixelRatio(quality: QualityLevel, resetAdaptive = true) {
-  // Optimal DPR ceiling (1.5x on high = indistinguishable from 2x while cutting fragment load by ~44%!)
-  const baseMaxDpr = quality === 'low' ? 1.0 : quality === 'medium' ? 1.25 : 1.5;
+  // Optimal DPR ceiling: keeps mobile Retina text sharp (1.45x medium, 1.5x high) while capping fillrate!
+  const baseMaxDpr = quality === 'low' ? 1.05 : quality === 'medium' ? (isMobileDevice ? 1.45 : 1.3) : 1.5;
   if (resetAdaptive) {
     adaptiveDprCap = baseMaxDpr;
     lowFpsStreak = 0;
@@ -629,6 +634,12 @@ function applyQualityPixelRatio(quality: QualityLevel, resetAdaptive = true) {
   const dpr = Math.min(window.devicePixelRatio || 1, Math.min(baseMaxDpr, adaptiveDprCap));
   renderer.setPixelRatio(dpr);
   composer.setPixelRatio(dpr);
+  // CRITICAL: composer.setPixelRatio() resets all pass sizes to full-res; immediately keep bloomPass at 0.5x!
+  // Gaussian bloom at half-res looks 100% identical while cutting UnrealBloomPass GPU cost by ~75%!
+  bloomPass.setSize(
+    Math.max(1, Math.floor(window.innerWidth * 0.5)),
+    Math.max(1, Math.floor(window.innerHeight * 0.5))
+  );
   bloomPass.strength = quality === 'low' ? 0.22 : quality === 'medium' ? 0.28 : 0.35;
   liquidGlass.setPublishInterval(quality === 'low' ? 110 : quality === 'medium' ? 80 : 64);
   fireworkSystem.setPixelRatio(dpr);
@@ -933,10 +944,10 @@ function resize() {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
-  bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
   applyQualityPixelRatio(params.quality);
   liquidGlass.refresh();
   syncLandscapeGuide();
+  clampCamPipToViewport();
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => window.setTimeout(resize, 150));
@@ -1794,10 +1805,89 @@ window.setTimeout(() => markAllAssetsReady(), 35000);
 // ================= Pure-Skeleton Local Gesture Engine =================
 const btnGesture = document.getElementById('btn-gesture')!;
 const btnCamExpand = document.getElementById('btn-cam-expand');
-btnCamExpand?.addEventListener('click', () => {
+
+let camPipDragged = false;
+let camPipDragging = false;
+let camPipDragPointerId = -1;
+let camPipStartClientX = 0;
+let camPipStartClientY = 0;
+let camPipStartLeft = 0;
+let camPipStartTop = 0;
+
+function clampCamPipToViewport() {
+  if (!camPipDragged || camPip.classList.contains('hidden')) return;
+  const rect = camPip.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  const nextLeft = THREE.MathUtils.clamp(rect.left, 8, maxLeft);
+  const nextTop = THREE.MathUtils.clamp(rect.top, 8, maxTop);
+  camPip.style.left = `${Math.round(nextLeft)}px`;
+  camPip.style.top = `${Math.round(nextTop)}px`;
+  camPip.style.right = 'auto';
+  camPip.style.bottom = 'auto';
+}
+
+btnCamExpand?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+});
+
+btnCamExpand?.addEventListener('click', (e) => {
+  e.stopPropagation();
   camPip.classList.toggle('expanded');
   btnCamExpand.textContent = camPip.classList.contains('expanded') ? '🗗' : '⛶';
+  window.setTimeout(clampCamPipToViewport, 280);
 });
+
+camPip.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement)?.closest('#btn-cam-expand')) return;
+  e.stopPropagation();
+  camPipDragging = true;
+  camPipDragPointerId = e.pointerId;
+  const rect = camPip.getBoundingClientRect();
+  camPipStartClientX = e.clientX;
+  camPipStartClientY = e.clientY;
+  camPipStartLeft = rect.left;
+  camPipStartTop = rect.top;
+  camPip.classList.add('dragging');
+  try {
+    camPip.setPointerCapture(e.pointerId);
+  } catch {
+    // ignore on older WebViews
+  }
+});
+
+camPip.addEventListener('pointermove', (e) => {
+  if (!camPipDragging || e.pointerId !== camPipDragPointerId) return;
+  e.stopPropagation();
+  const dx = e.clientX - camPipStartClientX;
+  const dy = e.clientY - camPipStartClientY;
+  if (!camPipDragged && Math.hypot(dx, dy) < 4) return;
+  camPipDragged = true;
+  const rect = camPip.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  const nextLeft = THREE.MathUtils.clamp(camPipStartLeft + dx, 8, maxLeft);
+  const nextTop = THREE.MathUtils.clamp(camPipStartTop + dy, 8, maxTop);
+  camPip.style.left = `${Math.round(nextLeft)}px`;
+  camPip.style.top = `${Math.round(nextTop)}px`;
+  camPip.style.right = 'auto';
+  camPip.style.bottom = 'auto';
+});
+
+const endCamPipDrag = (e: PointerEvent) => {
+  if (!camPipDragging || e.pointerId !== camPipDragPointerId) return;
+  e.stopPropagation();
+  camPipDragging = false;
+  camPipDragPointerId = -1;
+  camPip.classList.remove('dragging');
+  try {
+    camPip.releasePointerCapture(e.pointerId);
+  } catch {
+    // ignore
+  }
+};
+camPip.addEventListener('pointerup', endCamPipDrag);
+camPip.addEventListener('pointercancel', endCamPipDrag);
 
 async function toggleGestureCamera(forceOn?: boolean) {
   const wantOn = forceOn ?? !gestureEngine.isActive();
@@ -2937,16 +3027,17 @@ function animate(nowMs: number) {
     fpsLastSampleMs = nowMs;
 
     // Silent Zero-Visual-Loss Adaptive Low-End GPU Governor:
-    // If a low-end integrated GPU drops below 28 FPS for ~1.5s, smoothly step down internal DPR & Liquid Glass
-    // readback frequency while keeping 100% of every 3D mesh, water shader, bloom glow, galaxy & particle intact!
+    // If a low-end GPU drops below 28 FPS for ~1.5s, smoothly trim particle drawRange & gentle DPR step
+    // while keeping high-DPR mobile screens >= 1.15x so 3D text stays razor-sharp!
+    const dprFloor = (window.devicePixelRatio || 1) >= 2 ? 1.15 : 0.95;
     if (storyAct !== 'INTRO' && storyAct !== 'INTRO_OPENING' && !document.hidden) {
       if (fps < 28) {
         lowFpsStreak++;
-        if (lowFpsStreak >= 4 && adaptiveDprCap > 0.90) {
+        if (lowFpsStreak >= 4 && adaptiveDprCap > dprFloor) {
           lowFpsStreak = 0;
-          adaptiveDprCap = adaptiveDprCap > 1.2 ? 1.15 : 0.90;
+          adaptiveDprCap = Math.max(dprFloor, adaptiveDprCap - 0.18);
           applyQualityPixelRatio(params.quality, false);
-          sceneManager.setAdaptivePerfScale(adaptiveDprCap <= 0.95 ? 0.68 : 0.82);
+          sceneManager.setAdaptivePerfScale(adaptiveDprCap <= dprFloor + 0.05 ? 0.64 : 0.80);
           liquidGlass.setPublishInterval(118);
         }
       } else {

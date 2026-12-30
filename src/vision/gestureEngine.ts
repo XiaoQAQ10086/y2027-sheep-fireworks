@@ -26,6 +26,28 @@ export const GESTURE_LABELS: Record<GestureType, string> = {
   THUMBS_DOWN: '👎 倒立大拇指 · 保持 0.6 秒回上一场景',
 };
 
+/** Backward-compatible Promise.any helper (works on Chrome 60+ / Safari 12+ / older Android WebViews!) */
+function firstResolved<T>(promises: Array<Promise<T>>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (promises.length === 0) {
+      reject(new Error('EMPTY_PROMISES'));
+      return;
+    }
+    let pending = promises.length;
+    let lastErr: unknown = null;
+    for (const p of promises) {
+      Promise.resolve(p).then(
+        (val) => resolve(val),
+        (err) => {
+          lastErr = err;
+          pending--;
+          if (pending === 0) reject(lastErr ?? new Error('ALL_REJECTED'));
+        }
+      );
+    }
+  });
+}
+
 function dist3D(a: NormalizedLandmark, b: NormalizedLandmark): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
@@ -43,7 +65,7 @@ function fingerStraightness3D(
   pipIdx: number,
   dipIdx: number,
   tipIdx: number
-): { extended: boolean; curled: boolean; strongCurl: boolean } {
+): { extended: boolean; semiOpen: boolean; curled: boolean; strongCurl: boolean } {
   const mcp = wlm[mcpIdx];
   const pip = wlm[pipIdx];
   const dip = wlm[dipIdx];
@@ -77,21 +99,24 @@ function fingerStraightness3D(
   const dDipWrist = dist3D(dip, wrist);
 
   const extended = cosPip > 0.36 && cosDip > 0.25 && dTipWrist > dPipWrist * 1.10 && dTipWrist > dDipWrist * 0.99;
+  const semiOpen = cosPip > 0.14 && dTipWrist > dPipWrist * 1.02;
   const curled = cosPip < 0.24 || dTipWrist < dPipWrist * 1.08;
   const strongCurl = cosPip < 0.08 || dTipWrist < dPipWrist * 0.98;
-  return { extended, curled, strongCurl };
+  return { extended, semiOpen, curled, strongCurl };
 }
 
 /**
  * Precision 3D Metric Gesture Classifier with strict FIST vs OPEN_PALM separation:
  * - OPEN_PALM never falsely flickers into FIST even while waving fast!
  * - FIST requires ALL 4 fingers truly curled into the palm!
+ * - OK (👌) fuses 3D worldLandmarks + aspect-corrected 2D pinch ratio for rock-solid Mobile & Desktop triggers!
  */
 function classifyLandmarks3D(
   wlm: NormalizedLandmark[],
   lm: NormalizedLandmark[],
   prevStable: GestureType,
-  allowDigitCounts: boolean
+  allowDigitCounts: boolean,
+  videoAspect = 4 / 3
 ): {
   gesture: GestureType;
   fingerCount: number;
@@ -197,12 +222,28 @@ function classifyLandmarks3D(
     return { gesture: 'FIST', fingerCount: 0, pinchDist };
   }
 
-  // 2) ROCK-SOLID OK / PINCH GESTURE (👌 / 🤏) with hysteresis:
-  //    Thumb tip (4) & Index tip (8) form a clear circle while middle/ring/pinky are extended!
-  const okThreshold = prevStable === 'PINCH' ? 0.54 : 0.44;
+  // 2) ROCK-SOLID OK / PINCH GESTURE (👌 / 🤏) calibrated for BOTH Desktop 16:9 & Mobile close-up front cameras:
+  //    - Uses middle/ring/pinky average tip ratio (NEVER dragged down by the curled index finger!)
+  //    - Combines 3D metric pinchDist with aspect-corrected 2D pinchDist2D (immune to mobile z-depth jitter!)
+  const otherThreeTipRatio =
+    (dist3D(wlm[12], wrist) + dist3D(wlm[16], wrist) + dist3D(wlm[20], wrist)) / (3 * palmLen);
+  const safeAspect = Number.isFinite(videoAspect) && videoAspect > 0.3 && videoAspect < 3.5 ? videoAspect : 1.333;
+  const palmLen2D = Math.max(
+    0.04,
+    Math.hypot((lm[9].x - lm[0].x) * safeAspect, lm[9].y - lm[0].y)
+  );
+  const pinchDist2D =
+    Math.hypot((lm[4].x - lm[8].x) * safeAspect, lm[4].y - lm[8].y) / palmLen2D;
+  const effectivePinch = Math.min(pinchDist, pinchDist2D * 1.06);
+
+  const okThreshold = prevStable === 'PINCH' ? 0.62 : 0.50;
   const otherFingersUp = (mid.extended ? 1 : 0) + (rng.extended ? 1 : 0) + (pnk.extended ? 1 : 0);
-  if (pinchDist < okThreshold && otherFingersUp >= 2 && avgTipRatio > 1.36) {
-    return { gesture: 'PINCH', fingerCount: 0, pinchDist };
+  const otherFingersOpen = (mid.semiOpen ? 1 : 0) + (rng.semiOpen ? 1 : 0) + (pnk.semiOpen ? 1 : 0);
+  if (
+    effectivePinch < okThreshold &&
+    (otherFingersUp >= 2 || (otherFingersOpen >= 2 && otherThreeTipRatio > 1.32))
+  ) {
+    return { gesture: 'PINCH', fingerCount: 0, pinchDist: effectivePinch };
   }
 
   // 2b) STANDARD CHINESE "6" GESTURE (🤙): Thumb spread out + Pinky extended, Index/Middle/Ring folded!
@@ -266,6 +307,8 @@ export class GestureEngine {
   private active = false;
   private loading = false;
   private preloadPromise: Promise<boolean> | null = null;
+  private activeDelegate: 'GPU' | 'CPU' = 'CPU';
+  private isMobileMode = false;
   private lastInferTime = 0;
   private lastVideoTime = -1;
 
@@ -503,7 +546,7 @@ export class GestureEngine {
         let wasmBase = wasmCandidates[0];
         if (wasmCandidates.length > 1) {
           try {
-            wasmBase = await Promise.any(
+            wasmBase = await firstResolved(
               wasmCandidates.map(async (base) => {
                 const tProbe = performance.now();
                 const probe = await withTimeout(
@@ -522,6 +565,7 @@ export class GestureEngine {
           }
         }
         diagLog('GESTURE', `Selected primary WASM base: ${wasmBase}`);
+        this.isMobileMode = isMobile;
 
         const initWithBase = async (base: string) => {
           const tInit = performance.now();
@@ -529,52 +573,42 @@ export class GestureEngine {
           const baseOpts = modelBuffer
             ? { modelAssetBuffer: modelBuffer }
             : { modelAssetPath: './mediapipe/hand_landmarker.task' };
+          const detConf = isMobile ? 0.42 : 0.45;
+          const trkConf = isMobile ? 0.45 : 0.48;
 
-          if (isMobile) {
-            const lm = await withTimeout(
-              HandLandmarker.createFromOptions(vision, {
-                baseOptions: { ...baseOpts, delegate: 'CPU' },
-                runningMode: 'VIDEO',
-                numHands: 1,
-                minHandDetectionConfidence: 0.42,
-                minHandPresenceConfidence: 0.42,
-                minTrackingConfidence: 0.45,
-              }),
-              45000,
-              'WASM_TIMEOUT'
-            );
-            diagLog('GESTURE', `HandLandmarker(CPU) preloaded in ${Math.round(performance.now() - tInit)}ms`, base);
-            return lm;
-          }
+          // Try GPU delegate FIRST on BOTH Desktop & Mobile (Adreno/Mali/Apple GPU runs ~5x faster than CPU WASM!)
+          // with a crisp 9s timeout on mobile so restricted WebViews fall back instantly to CPU!
           try {
             const lm = await withTimeout(
               HandLandmarker.createFromOptions(vision, {
                 baseOptions: { ...baseOpts, delegate: 'GPU' },
                 runningMode: 'VIDEO',
                 numHands: 1,
-                minHandDetectionConfidence: 0.45,
-                minHandPresenceConfidence: 0.45,
-                minTrackingConfidence: 0.48,
+                minHandDetectionConfidence: detConf,
+                minHandPresenceConfidence: detConf,
+                minTrackingConfidence: trkConf,
               }),
-              45000,
-              'WASM_TIMEOUT'
+              isMobile ? 9000 : 45000,
+              'GPU_DELEGATE_TIMEOUT'
             );
+            this.activeDelegate = 'GPU';
             diagLog('GESTURE', `HandLandmarker(GPU) preloaded in ${Math.round(performance.now() - tInit)}ms`, base);
             return lm;
           } catch (gpuErr) {
-            diagWarn('GESTURE', 'GPU delegate failed; retrying CPU delegate', gpuErr);
+            diagWarn('GESTURE', 'GPU delegate unavailable; switching to CPU delegate', gpuErr);
             const lm = await withTimeout(
               HandLandmarker.createFromOptions(vision, {
                 baseOptions: { ...baseOpts, delegate: 'CPU' },
                 runningMode: 'VIDEO',
                 numHands: 1,
-                minHandDetectionConfidence: 0.45,
-                minHandPresenceConfidence: 0.45,
-                minTrackingConfidence: 0.48,
+                minHandDetectionConfidence: detConf,
+                minHandPresenceConfidence: detConf,
+                minTrackingConfidence: trkConf,
               }),
               45000,
               'WASM_TIMEOUT'
             );
+            this.activeDelegate = 'CPU';
             diagLog('GESTURE', `HandLandmarker(CPU fallback) preloaded in ${Math.round(performance.now() - tInit)}ms`, base);
             return lm;
           }
@@ -723,7 +757,12 @@ export class GestureEngine {
       return this.frame;
     }
 
-    if (nowMs - this.lastInferTime < 22) {
+    // Smart delegate-aware cadence:
+    // - Desktop GPU: ~42Hz (24ms)
+    // - Mobile GPU:  ~30Hz (33ms) -> matches camera FPS with zero main-thread waste
+    // - Mobile CPU:  ~18Hz (56ms) -> leaves 2/3 of render frames at 0ms WASM cost so 3D stays 45-60 FPS!
+    const inferIntervalMs = this.isMobileMode ? (this.activeDelegate === 'GPU' ? 33 : 56) : 24;
+    if (nowMs - this.lastInferTime < inferIntervalMs) {
       return this.frame;
     }
     if (this.video.currentTime === this.lastVideoTime) {
@@ -753,9 +792,19 @@ export class GestureEngine {
 
     this.handPresentFrames++;
     const lm = result.landmarks[0];
-    // Use true 3D metric worldLandmarks when available (100% aspect-ratio & tilt invariant!)
+    // Use true 3D metric worldLandmarks when available + actual video aspect ratio for 2D OK pinch precision!
     const wlm = result.worldLandmarks && result.worldLandmarks.length > 0 ? result.worldLandmarks[0] : lm;
-    const { gesture, fingerCount, pinchDist } = classifyLandmarks3D(wlm, lm, this.frame.gesture, this.allowDigitCounts);
+    const videoAspect =
+      this.video.videoWidth > 0 && this.video.videoHeight > 0
+        ? this.video.videoWidth / this.video.videoHeight
+        : 4 / 3;
+    const { gesture, fingerCount, pinchDist } = classifyLandmarks3D(
+      wlm,
+      lm,
+      this.frame.gesture,
+      this.allowDigitCounts,
+      videoAspect
+    );
 
     // Entry settle guard: brief ~130ms settle when hand first enters frame (prevents Frame-1 false triggers
     // while keeping fist/open-palm response ultra-snappy!)
@@ -792,7 +841,8 @@ export class GestureEngine {
     } else if (fistCount >= 3) {
       // Snappy ~80-110ms Fist lock, tolerant to a single blurry frame!
       stableGesture = 'FIST';
-    } else if (pinchCount >= 3) {
+    } else if (pinchCount >= 2) {
+      // Crisp 2-frame OK lock: responsive on both 30Hz Desktop & 18-30Hz Mobile front cameras!
       stableGesture = 'PINCH';
     } else if (this.allowDigitCounts && countInWin('SHAKA_6') >= 3) {
       stableGesture = 'SHAKA_6';

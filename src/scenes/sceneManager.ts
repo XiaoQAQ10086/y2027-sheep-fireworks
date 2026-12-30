@@ -494,6 +494,7 @@ export class SceneManager {
     if (this.gpuWarmedUp) return;
     this.gpuWarmedUp = true;
     this.blessingField.warmUpTextures(renderer);
+    this.cosmicScale.warmUpTextures(renderer);
     await this.meteorOdyssey.warmUpTextures(renderer);
 
     const focusSprite = this.blessingField.getFocusSprite();

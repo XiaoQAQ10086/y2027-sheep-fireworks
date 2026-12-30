@@ -779,11 +779,11 @@ export class BlessingFieldSystem {
       this.tmpVecA.copy(this.nodes[i].currentLocalPos).applyMatrix4(this.group.matrixWorld);
       this.tmpVecB.copy(this.tmpVecA).project(camera);
 
-      if (this.tmpVecB.z < -0.95 || this.tmpVecB.z > 0.99) continue;
-      if (Math.abs(this.tmpVecB.x) > 0.94 || Math.abs(this.tmpVecB.y) > 0.90) continue;
+      if (this.tmpVecB.z < -0.95 || this.tmpVecB.z > 0.995) continue;
+      if (Math.abs(this.tmpVecB.x) > 0.98 || Math.abs(this.tmpVecB.y) > 0.96) continue;
 
       const distCam = this.tmpVecA.distanceTo(camera.position);
-      if (distCam < 6.0 || distCam > 54.0) continue;
+      if (distCam < 4.0 || distCam > 78.0) continue;
 
       const screenDist = Math.hypot(this.tmpVecB.x - targetNdcX, this.tmpVecB.y - targetNdcY);
       const score = screenDist + distCam * 0.007;

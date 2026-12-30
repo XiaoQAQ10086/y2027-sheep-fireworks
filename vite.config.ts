@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: isClassroom ? 'dist-classroom' : 'dist',
       emptyOutDir: true,
-      target: 'es2022',
+      target: ['es2020', 'chrome87', 'safari14', 'edge88'],
       minify: 'esbuild',
       rollupOptions: {
         output: {

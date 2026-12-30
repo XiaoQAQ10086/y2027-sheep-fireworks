@@ -16,7 +16,27 @@ export interface LiquidGlassController {
   destroy: () => void;
 }
 
-export function initLiquidGlass(sceneCanvas: HTMLCanvasElement): LiquidGlassController {
+export interface LiquidGlassOptions {
+  /** Mobile TBDR optimization: skip 2nd WebGL context & per-frame canvas readback stalls, using GPU-composited CSS Liquid Glass instead. */
+  lightweight?: boolean;
+}
+
+export function initLiquidGlass(
+  sceneCanvas: HTMLCanvasElement,
+  options?: LiquidGlassOptions
+): LiquidGlassController {
+  if (options?.lightweight) {
+    document.documentElement.classList.add('qg-lite');
+    return {
+      publishFrame: () => {},
+      setPublishInterval: () => {},
+      refresh: () => {},
+      destroy: () => {
+        document.documentElement.classList.remove('qg-lite');
+      },
+    };
+  }
+
   const q = window.QyinGlass;
   if (!q) {
     return {
