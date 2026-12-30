@@ -169,10 +169,12 @@
       <div id="cam-pip" class="cam-pip hidden">
         <video id="webcam-video" playsinline muted autoplay></video>
         <canvas id="hand-overlay" width="640" height="360"></canvas>
+        <button id="btn-cam-mirror" class="cam-mirror-btn" type="button" title="切换手心镜像 / 手背同向">🪞</button>
         <button id="btn-cam-expand" class="cam-expand-btn" type="button" title="放大/恢复">⛶</button>
         <div class="cam-pip-footer">
           <span class="cam-dot"></span>
           <span id="cam-gesture-label">手势识别中</span>
+          <span id="cam-mirror-badge" class="cam-mirror-badge">镜像</span>
         </div>
       </div>
 

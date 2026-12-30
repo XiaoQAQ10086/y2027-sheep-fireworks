@@ -883,6 +883,7 @@ body,
   height: 216px;
 }
 
+.cam-mirror-btn,
 .cam-expand-btn {
   position: absolute;
   top: 6px;
@@ -899,6 +900,18 @@ body,
   touch-action: manipulation;
   display: grid;
   place-items: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.cam-mirror-btn {
+  right: 38px;
+  font-size: 12.5px;
+}
+
+.cam-mirror-btn.back-mode {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(120, 53, 15, 0.72);
+  color: #fef08a;
 }
 
 #webcam-video {
@@ -923,7 +936,7 @@ body,
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 4px 10px;
+  padding: 4px 8px;
   background: linear-gradient(180deg, transparent, rgba(4, 8, 24, 0.92));
   display: flex;
   align-items: center;
@@ -933,7 +946,33 @@ body,
   color: #bae6fd;
 }
 
+#cam-gesture-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cam-mirror-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+}
+
+.cam-mirror-badge.back-mode {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+
 .cam-dot {
+  flex-shrink: 0;
   width: 6px;
   height: 6px;
   border-radius: 50%;

@@ -309,6 +309,12 @@ export class GestureEngine {
   private preloadPromise: Promise<boolean> | null = null;
   private activeDelegate: 'GPU' | 'CPU' = 'CPU';
   private isMobileMode = false;
+  private mirrorX = true;
+  private mirrorLocked = false;
+  private mirrorSource: 'front' | 'rear' | 'auto-palm' | 'auto-back' | 'manual' = 'front';
+  private palmFacingVotes = 0;
+  private backFacingVotes = 0;
+  private onMirrorChanged: ((mirrorX: boolean, source: string) => void) | null = null;
   private lastInferTime = 0;
   private lastVideoTime = -1;
 
@@ -350,6 +356,32 @@ export class GestureEngine {
 
   public isModelReady(): boolean {
     return Boolean(this.landmarker);
+  }
+
+  public getMirrorX(): boolean {
+    return this.mirrorX;
+  }
+
+  public getMirrorSource(): string {
+    return this.mirrorSource;
+  }
+
+  public setOnMirrorChanged(cb: ((mirrorX: boolean, source: string) => void) | null) {
+    this.onMirrorChanged = cb;
+  }
+
+  /** Manual 1-click override: switches between selfie mirror (手心) and non-mirrored (手背/同向) and locks it! */
+  public toggleMirrorX(): boolean {
+    this.mirrorX = !this.mirrorX;
+    this.mirrorLocked = true;
+    this.mirrorSource = 'manual';
+    this.palmTrail.length = 0;
+    this.onMirrorChanged?.(this.mirrorX, this.mirrorSource);
+    return this.mirrorX;
+  }
+
+  private mapX(rawX: number): number {
+    return this.mirrorX ? 1 - rawX : rawX;
   }
 
   /**
@@ -696,7 +728,28 @@ export class GestureEngine {
 
       const vTrack = this.stream.getVideoTracks()[0];
       const vSet = vTrack?.getSettings?.();
-      diagLog('GESTURE', 'Camera granted', `${vSet?.width ?? '?'}x${vSet?.height ?? '?'}@${vSet?.frameRate ?? '?'}fps`);
+      diagLog('GESTURE', 'Camera granted', `${vSet?.width ?? '?'}x${vSet?.height ?? '?'}@${vSet?.frameRate ?? '?'}fps facing=${vSet?.facingMode ?? 'unknown'}`);
+
+      // Scheme A smart camera orientation initialization:
+      // - Rear camera ('environment'): non-mirrored (same direction as user's eyes) & locked
+      // - Mobile front selfie camera: mirrored & locked immediately
+      // - Desktop webcam (may face user OR shoot back of hand): start mirrored, auto-detect palm vs back on first 8 clear frames & lock!
+      this.palmFacingVotes = 0;
+      this.backFacingVotes = 0;
+      if (vSet?.facingMode === 'environment') {
+        this.mirrorX = false;
+        this.mirrorLocked = true;
+        this.mirrorSource = 'rear';
+      } else if (isMobile) {
+        this.mirrorX = true;
+        this.mirrorLocked = true;
+        this.mirrorSource = 'front';
+      } else {
+        this.mirrorX = true;
+        this.mirrorLocked = false;
+        this.mirrorSource = 'front';
+      }
+      this.onMirrorChanged?.(this.mirrorX, this.mirrorSource);
 
       this.video.srcObject = this.stream;
       await this.video.play();
@@ -792,6 +845,42 @@ export class GestureEngine {
 
     this.handPresentFrames++;
     const lm = result.landmarks[0];
+
+    // Desktop Auto-Calibration: mathematically distinguish PALM (camera facing user -> mirrorX=true)
+    // vs BACK OF HAND (camera shooting back of hand -> mirrorX=false) using MediaPipe handedness + 2D palm cross-product,
+    // then LOCK once 8 confident frames agree so twisting your wrist mid-flight never flips steering!
+    if (!this.mirrorLocked) {
+      const hd = result.handedness?.[0]?.[0] ?? result.handednesses?.[0]?.[0];
+      if (hd && (hd.score ?? 1) >= 0.70) {
+        const v1x = lm[9].x - lm[0].x;
+        const v1y = lm[9].y - lm[0].y;
+        const v2x = lm[17].x - lm[5].x;
+        const v2y = lm[17].y - lm[5].y;
+        const palmWidthCross = v1x * v2y - v1y * v2x;
+        const mpHandSign = hd.categoryName === 'Right' ? 1 : -1;
+        const palmScore = palmWidthCross * mpHandSign;
+        if (Math.abs(palmScore) > 0.0045) {
+          if (palmScore > 0) this.palmFacingVotes++;
+          else this.backFacingVotes++;
+
+          if (this.palmFacingVotes >= 8) {
+            this.mirrorX = true;
+            this.mirrorLocked = true;
+            this.mirrorSource = 'auto-palm';
+            diagLog('GESTURE', 'Auto-locked orientation: PALM (mirrorX=true)');
+            this.onMirrorChanged?.(true, 'auto-palm');
+          } else if (this.backFacingVotes >= 8) {
+            this.mirrorX = false;
+            this.mirrorLocked = true;
+            this.mirrorSource = 'auto-back';
+            this.palmTrail.length = 0;
+            diagLog('GESTURE', 'Auto-locked orientation: BACK OF HAND (mirrorX=false)');
+            this.onMirrorChanged?.(false, 'auto-back');
+          }
+        }
+      }
+    }
+
     // Use true 3D metric worldLandmarks when available + actual video aspect ratio for 2D OK pinch precision!
     const wlm = result.worldLandmarks && result.worldLandmarks.length > 0 ? result.worldLandmarks[0] : lm;
     const videoAspect =
@@ -861,12 +950,12 @@ export class GestureEngine {
       if (countInWin(gesture) >= 3) stableGesture = gesture;
     }
 
-    // Rock-solid mirrored palm center (lm[9] middle MCP — NEVER drops out or flickers!)
-    const rawPalmX = 1 - lm[9].x;
+    // Rock-solid unified horizontal palm center (lm[9] middle MCP — matches skeleton radar & all scenes 1:1!)
+    const rawPalmX = this.mapX(lm[9].x);
     const rawPalmY = lm[9].y;
-    const rawIdxX = 1 - lm[8].x;
+    const rawIdxX = this.mapX(lm[8].x);
     const rawIdxY = lm[8].y;
-    const rawTwoX = 1 - (lm[8].x + lm[12].x) * 0.5;
+    const rawTwoX = this.mapX((lm[8].x + lm[12].x) * 0.5);
     const rawTwoY = (lm[8].y + lm[12].y) * 0.5;
 
     const first = !this.frame.detected;
@@ -945,7 +1034,7 @@ export class GestureEngine {
     const palmIdx = [0, 1, 5, 9, 13, 17];
     ctx.beginPath();
     palmIdx.forEach((idx, k) => {
-      const x = (1 - lm[idx].x) * w;
+      const x = this.mapX(lm[idx].x) * w;
       const y = lm[idx].y * h;
       if (k === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -985,13 +1074,13 @@ export class GestureEngine {
 
     ctx.beginPath();
     for (const [a, b] of HAND_CONNECTIONS) {
-      ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
-      ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
+      ctx.moveTo(this.mapX(lm[a].x) * w, lm[a].y * h);
+      ctx.lineTo(this.mapX(lm[b].x) * w, lm[b].y * h);
     }
     ctx.stroke();
 
     for (let i = 0; i < lm.length; i++) {
-      const x = (1 - lm[i].x) * w;
+      const x = this.mapX(lm[i].x) * w;
       const y = lm[i].y * h;
       const isTip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
       ctx.fillStyle = isTip ? '#fef08a' : '#e0f2fe';
@@ -1002,7 +1091,7 @@ export class GestureEngine {
 
     // Highlight glowing OK ring between thumb tip (4) and index tip (8) when OK gesture active!
     if (g === 'PINCH') {
-      const okX = (1 - (lm[4].x + lm[8].x) * 0.5) * w;
+      const okX = this.mapX((lm[4].x + lm[8].x) * 0.5) * w;
       const okY = ((lm[4].y + lm[8].y) * 0.5) * h;
       ctx.beginPath();
       ctx.arc(okX, okY, 18, 0, Math.PI * 2);
@@ -1014,7 +1103,7 @@ export class GestureEngine {
     }
 
     // Smooth palm-center steering ribbon trail!
-    const px = (1 - lm[9].x) * w;
+    const px = this.mapX(lm[9].x) * w;
     const py = lm[9].y * h;
 
     // Live circular scene-switch hold-charge arc right around palm so presenter sees exact progress on stage!

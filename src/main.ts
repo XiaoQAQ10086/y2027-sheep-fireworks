@@ -1805,6 +1805,42 @@ window.setTimeout(() => markAllAssetsReady(), 35000);
 // ================= Pure-Skeleton Local Gesture Engine =================
 const btnGesture = document.getElementById('btn-gesture')!;
 const btnCamExpand = document.getElementById('btn-cam-expand');
+const btnCamMirror = document.getElementById('btn-cam-mirror');
+const camMirrorBadge = document.getElementById('cam-mirror-badge');
+
+function syncCamMirrorUI(mirrorX: boolean, source?: string) {
+  const isBackMode = !mirrorX;
+  btnCamMirror?.classList.toggle('back-mode', isBackMode);
+  camMirrorBadge?.classList.toggle('back-mode', isBackMode);
+  if (camMirrorBadge) {
+    camMirrorBadge.textContent = isBackMode ? '手背·同向' : '手心·镜像';
+  }
+  if (btnCamMirror) {
+    btnCamMirror.title = isBackMode
+      ? '当前：手背/同向模式（点击切换为手心/镜像）'
+      : '当前：手心/镜像模式（点击切换为手背/同向）';
+  }
+  if (source === 'auto-back') {
+    showWhisper('🪞 已识别到拍手背朝向 · 自动锁定「同向」左右方向', 2400);
+  }
+}
+
+gestureEngine.setOnMirrorChanged((mirrorX, source) => {
+  syncCamMirrorUI(mirrorX, source);
+});
+syncCamMirrorUI(gestureEngine.getMirrorX());
+
+btnCamMirror?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+});
+btnCamMirror?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const nextMirror = gestureEngine.toggleMirrorX();
+  showWhisper(
+    nextMirror ? '🪞 已切至「手心 · 镜像」模式（自拍/正拍）' : '🪞 已切至「手背 · 同向」模式（背拍）',
+    2000
+  );
+});
 
 let camPipDragged = false;
 let camPipDragging = false;
@@ -1839,7 +1875,7 @@ btnCamExpand?.addEventListener('click', (e) => {
 });
 
 camPip.addEventListener('pointerdown', (e) => {
-  if ((e.target as HTMLElement)?.closest('#btn-cam-expand')) return;
+  if ((e.target as HTMLElement)?.closest('#btn-cam-expand, #btn-cam-mirror')) return;
   e.stopPropagation();
   camPipDragging = true;
   camPipDragPointerId = e.pointerId;
@@ -2134,8 +2170,9 @@ function handleLiveGesture(nowMs: number) {
     const sign = invertSwipe ? -1 : 1;
 
     if (g.gesture === 'OPEN_PALM' || g.gesture === 'FINGER_4') {
-      // Match Stage 2's natural hand direction: hand LEFT -> sx < 0 (comet glides LEFT), hand RIGHT -> sx > 0 (comet glides RIGHT)!
-      const sx = THREE.MathUtils.clamp((0.5 - g.palmX) * 2.45 * sign, -1, 1);
+      // Unified 1:1 screen coordinates (auto-calibrated for BOTH front selfie & back-of-hand cameras!):
+      // g.palmX < 0.5 (hand LEFT) -> sx < 0 (comet glides LEFT), g.palmX > 0.5 (hand RIGHT) -> sx > 0 (comet glides RIGHT)!
+      const sx = THREE.MathUtils.clamp((g.palmX - 0.5) * 2.45 * sign, -1, 1);
       const sy = THREE.MathUtils.clamp((g.palmY - 0.5) * 2.55, -1, 1);
       sceneManager.meteorOdyssey.setSteeringInput(sx, sy);
       sceneManager.meteorOdyssey.setWarpBoost(meteorWarpHeld);
