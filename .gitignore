@@ -1,0 +1,24 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-classroom/
+_zip_stage_tmp/
+*.local
+.env
+.env.*
+
+# Local Offline Packages & Large Raw Source Media
+*.zip
+2027羊年烟花盛典_*.html
+*.wav
+*.mp4
+Gemini_Generated_Image_*.jpeg
+
+# Personal Local Deployment Scripts & Workspace Notes
+.edgeone/
+给AI上线网站的说明.md
+一键上线网站到Cloudflare.cmd
+发布到Cloudflare_Pages.bat
+GEMINI.md
+.DS_Store
+Thumbs.db

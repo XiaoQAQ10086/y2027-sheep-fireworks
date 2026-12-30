@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#030616" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>2027 喜气羊羊 · 星河烟花与祝福</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- True GPU Gaussian-Blur Depth-of-Field Overlay + Delicate Luminous Retina Text for Focused Blessing! -->
+      <div id="blessing-focus-layer" class="blessing-focus-layer hidden" aria-live="polite">
+        <div id="blessing-focus-backdrop" class="blessing-focus-backdrop"></div>
+        <div id="blessing-focus-card" class="blessing-focus-card">
+          <div id="blessing-focus-text" class="blessing-focus-text"></div>
+        </div>
+      </div>
+
+      <!-- Gentle Dismissible Mobile Portrait -> Landscape Guidance Banner (auto-hides in Landscape!) -->
+      <div id="rotate-landscape-guide" class="rotate-landscape-guide hidden" role="status">
+        <span class="rotate-phone-ico">📱</span>
+        <span class="rotate-guide-text">建议横屏浏览，解锁最佳 3D 浮岛与全景视野</span>
+        <button id="btn-try-landscape" class="rotate-guide-btn" type="button">横屏</button>
+        <button id="btn-dismiss-landscape" class="rotate-guide-close" type="button" aria-label="关闭提示">✕</button>
+      </div>
+
+      <!-- ACT 0: Midnight-Sapphire Velvet & Embossed Gold-Foil Ribbon Envelope (鎏金丝带星夜信封) -->
+      <div id="intro-overlay" class="intro-overlay">
+        <div class="intro-backdrop"></div>
+        <button id="intro-fullscreen-btn" class="intro-fullscreen-btn" type="button" title="进入/退出全屏演示">
+          <span class="intro-fs-icon">⛶</span><span class="intro-fs-label">全屏演示</span>
+        </button>
+        <div class="intro-content">
+          <div class="intro-head">
+            <div class="intro-eyebrow">2027 · 丁未羊年星河盛典</div>
+            <p class="intro-to" id="intro-to" style="display: none;"></p>
+          </div>
+
+          <div id="envelope-btn" class="velvet-envelope loading" role="button" tabindex="0" aria-label="撕开鎏金丝带或手势拆封 2027 邀请函">
+            <div class="envelope-aura"></div>
+            <div class="envelope-body">
+              <div class="envelope-foil-frame"></div>
+              <!-- Inner embossed letter peek -->
+              <div class="envelope-letter-peek">
+                <span class="peek-crest">✦ 2027 INVITATION ✦</span>
+                <span class="peek-title">喜气羊羊 · 星河烟花与流星奇遇</span>
+              </div>
+              <!-- Left & right envelope folds -->
+              <div class="envelope-fold-left"></div>
+              <div class="envelope-fold-right"></div>
+              <div class="envelope-fold-bottom"></div>
+              <!-- Top 3D triangular flap -->
+              <div class="envelope-flap">
+                <div class="envelope-flap-trim"></div>
+              </div>
+              <!-- Interactive Gold Silk Ribbon Track + Draggable/Clickable 2027 Wax Seal -->
+              <div class="envelope-ribbon-band" id="ribbon-track">
+                <div class="envelope-ribbon-fill" id="ribbon-fill"></div>
+                <span class="ribbon-cue" id="ribbon-cue">向右滑动撕开鎏金丝带 ▸▸</span>
+                <div class="wax-seal-knob" id="wax-seal-knob">
+                  <div class="wax-seal-ring"></div>
+                  <span class="wax-seal-year">2027</span>
+                  <span class="wax-seal-sub">拆封</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="intro-footer">
+            <!-- Unified Asset + Gesture AI Preloader Bar -->
+            <div id="intro-loader" class="intro-loader">
+              <div class="intro-loader-track">
+                <div id="intro-loader-bar" class="intro-loader-bar"></div>
+              </div>
+              <div id="intro-loader-text" class="intro-loader-text">正在加载 3D 天空浮岛、狼堡与本地手势 AI… 0%</div>
+            </div>
+
+            <div id="intro-diag-bar" class="intro-diag-bar hidden">
+              <span>加载较慢或异常？</span>
+              <button id="btn-intro-copy-diag" type="button" class="intro-diag-link">📋 复制日志</button>
+              <button id="btn-intro-open-diag" type="button" class="intro-diag-link">🛠️ 查看</button>
+              <button id="btn-intro-retry-glb" type="button" class="intro-diag-link">🔄 重试模型</button>
+            </div>
+
+            <div id="intro-wechat-tip" class="intro-wechat-tip hidden">
+              💡 检测到微信/QQ内置浏览器，如需更流畅 3D 与手势建议点右上角「···」用系统浏览器打开
+            </div>
+
+            <p class="intro-hint" id="intro-hint">请稍候，正在同步预热 3D 浮岛与本地手势模型…</p>
+            <div class="intro-action-row">
+              <button id="intro-start-btn" class="pill-btn primary" type="button" disabled>⏳ 正在加载 3D 与手势资源…</button>
+              <button id="intro-gesture-btn" class="pill-btn ghost intro-gesture-btn" type="button" disabled>🤖 手势 AI 初始化中…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtle Low-Contrast Real-Time FPS Indicator (top-left corner) -->
+      <div id="fps-meter" class="fps-meter" aria-hidden="true">-- FPS</div>
+
+      <!-- Subtle Cyber-Romantic Left-Side Scrolling Source Code Cascade (Village & Meteor Odyssey only!) -->
+      <aside id="code-cascade" class="code-cascade hidden" aria-hidden="true">
+        <div class="code-cascade-header">
+          <span class="mac-dot r"></span>
+          <span class="mac-dot y"></span>
+          <span class="mac-dot g"></span>
+          <span class="code-filename">sheep_2027_cosmos.ts</span>
+          <span class="code-badge">WebGL · 3D</span>
+        </div>
+        <div class="code-cascade-viewport">
+          <div class="code-cascade-track" id="code-cascade-track"></div>
+          <img
+            id="code-cascade-mascot"
+            class="code-cascade-mascot"
+            src="./nailong/nl_27_bobbaby.webp"
+            alt=""
+            decoding="async"
+          />
+        </div>
+      </aside>
+
+      <!-- Subtle 1:1 Hand-Follow Flight Reticle (Only visible while actively steering in Meteor Odyssey) -->
+      <div id="meteor-steer-indicator" class="meteor-steer-indicator hidden" aria-hidden="true">
+        <span class="steer-cross-h"></span>
+        <span class="steer-cross-v"></span>
+        <span class="steer-dot" id="meteor-steer-dot"></span>
+      </div>
+
+      <!-- Top-Left Return-to-Village Pill (appears cleanly whenever inside Cosmic Blessing Sea!) -->
+      <button id="btn-back-village" class="back-village-pill hidden" type="button" title="丝滑返回羊村大门与狼堡夜景">
+        <span>🏰</span><span>返回羊村 · 狼堡</span>
+      </button>
+
+      <!-- Minimalist Top-Right Live Gesture Pill ONLY (Zero clutter — Video 2 style!) -->
+      <div id="top-pill" class="top-pill hidden">
+        <span class="pill-dot"></span>
+        <span id="top-pill-text">👋 移动手掌 · 旋转视角</span>
+      </div>
+
+      <!-- Whisper-Clean Interactive Ceremony Pill (Only visible during 5..1 Countdown & Finale Charge) -->
+      <div id="ceremony-hud" class="ceremony-hud hidden">
+        <div class="ceremony-steps" id="ceremony-steps">
+          <button class="c-step" data-step="5" type="button">5</button>
+          <button class="c-step" data-step="4" type="button">4</button>
+          <button class="c-step" data-step="3" type="button">3</button>
+          <button class="c-step" data-step="2" type="button">2</button>
+          <button class="c-step" data-step="1" type="button">1</button>
+          <button class="c-step finale" data-step="0" type="button">🎆</button>
+        </div>
+        <div class="ceremony-prompt" id="ceremony-prompt">请比出 5（🖐 五指张开）开启倒计时</div>
+        <div class="ceremony-actions">
+          <button id="btn-ceremony-next" class="mini-pill primary" type="button">下一步</button>
+          <button id="btn-ceremony-auto" class="mini-pill" type="button">⏩ 自动连播</button>
+          <button id="btn-ceremony-skip" class="mini-pill" type="button">直达星海</button>
+        </div>
+      </div>
+
+      <!-- Subtle Transient Stage Whisper Toast -->
+      <div id="stage-toast" class="stage-toast hidden">
+        <span id="stage-toast-title"></span>
+      </div>
+
+      <!-- Compact Pure-Skeleton Sci-Fi Hand Radar Preview (NO real camera video shown!) -->
+      <div id="cam-pip" class="cam-pip hidden">
+        <video id="webcam-video" playsinline muted autoplay></video>
+        <canvas id="hand-overlay" width="640" height="360"></canvas>
+        <button id="btn-cam-expand" class="cam-expand-btn" type="button" title="放大/恢复">⛶</button>
+        <div class="cam-pip-footer">
+          <span class="cam-dot"></span>
+          <span id="cam-gesture-label">手势识别中</span>
+        </div>
+      </div>
+
+      <!-- Collapsible Sheep Picker Popover (keeps main dock ultra-clean!) -->
+      <div id="sheep-popover" class="glass-panel sheep-popover hidden">
+        <div class="popover-title">选择主角羊羊形态与烟花</div>
+        <div class="sheep-grid" id="sheep-selector"></div>
+      </div>
+
+      <!-- Collapsible Parameter Control Drawer (Topic 5 Required Sliders) -->
+      <aside id="params-drawer" class="glass-panel params-drawer hidden">
+        <div class="panel-header">
+          <span>🎛️ 烟花物理与画质调校</span>
+          <button id="close-params" class="close-btn" type="button">✕</button>
+        </div>
+        <div class="panel-body">
+          <div class="control-row">
+            <label>性能档位 <span id="val-quality">绚丽</span></label>
+            <div class="segmented-bar full" id="quality-switcher">
+              <button class="seg-btn" data-quality="low" type="button">流畅</button>
+              <button class="seg-btn" data-quality="medium" type="button">均衡</button>
+              <button class="seg-btn active" data-quality="high" type="button">绚丽</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label for="slider-density">粒子数量 <span id="val-density">1.0x</span></label>
+            <input id="slider-density" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row">
+            <label for="slider-gravity">重力加速度 <span id="val-gravity">1.0x</span></label>
+            <input id="slider-gravity" type="range" min="0.3" max="2.0" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row">
+            <label for="slider-speed">爆裂扩张速度 <span id="val-speed">1.0x</span></label>
+            <input id="slider-speed" type="range" min="0.5" max="1.8" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row">
+            <label for="slider-trail">拖尾留存 <span id="val-trail">1.0x</span></label>
+            <input id="slider-trail" type="range" min="0.6" max="1.8" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row inline-toggle">
+            <label for="toggle-auto">自动伴奏烟花</label>
+            <input id="toggle-auto" type="checkbox" checked />
+          </div>
+
+          <div class="control-row inline-toggle">
+            <label for="toggle-lanterns">孔明灯升空</label>
+            <input id="toggle-lanterns" type="checkbox" checked />
+          </div>
+
+          <div class="control-row inline-toggle">
+            <label for="toggle-invert-swipe">反转手掌左右方向</label>
+            <input id="toggle-invert-swipe" type="checkbox" />
+          </div>
+
+          <div class="control-hint">
+            手势：<code>🖐 张手</code>转视角/星海展开/流星直控 · <code>✊ 握拳</code>聚拢成羊/曲速加速 · <code>👌 OK</code>霸屏祝福 · <code>👍/👎</code>保持0.6秒切场景<br />
+            触屏/键盘：单指拖拽 · <code>WASD/方向键</code>控流星 · <code>1-7</code>七角色 · <code>F</code>成羊 · <code>Tab</code>切场景 · <code>M</code>静音 · <code>G</code>手势 · <code>H/V</code>纯净画面
+          </div>
+
+          <button id="btn-open-diag" class="diag-entry-btn" type="button">
+            <span>🛠️ 查看 / 导出诊断日志</span>
+            <span id="diag-badge-count" class="diag-badge">正常</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Diagnostic Log Modal (One-click Copy / Export .txt for Remote Mobile & Cross-Device Troubleshooting!) -->
+      <div id="diag-modal" class="modal-backdrop hidden">
+        <div class="glass-panel wish-forge-dialog diag-dialog">
+          <div class="panel-header">
+            <span>🛠️ 设备与加载诊断日志</span>
+            <button id="close-diag" class="close-btn" type="button">✕</button>
+          </div>
+          <div class="panel-body diag-body">
+            <div class="diag-subhint">
+              若 3D 浮岛或手势模型加载失败，可一键复制下方日志发给开发者，快速定位网络/显存/权限原因：
+            </div>
+            <pre id="diag-log-pre" class="diag-log-pre"></pre>
+            <div class="diag-actions">
+              <button id="btn-diag-copy" class="pill-btn primary" type="button">📋 一键复制日志</button>
+              <button id="btn-diag-export" class="pill-btn ghost" type="button">💾 导出 .txt</button>
+              <button id="btn-diag-retry" class="pill-btn ghost" type="button">🔄 重试模型</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean VIP Golden Star-Wish Forge Modal (专属鎏金星愿匣 — 高可读液态玻璃，聚焦祝福语放飞) -->
+      <div id="custom-modal" class="modal-backdrop hidden">
+        <div class="glass-panel wish-forge-dialog">
+          <div class="panel-header">
+            <span>✦ 专属鎏金星愿 · 定制 2027 祝福</span>
+            <button id="close-custom" class="close-btn" type="button">✕</button>
+          </div>
+          <div class="panel-body">
+            <div class="field-group">
+              <label for="input-extra-blessings">写下你想放飞到宇宙星海的 2027 专属祝福（放飞后立刻霸屏特写并在星海前排鎏金高亮常驻）</label>
+              <div class="wish-input-row">
+                <input id="input-extra-blessings" type="text" placeholder="输入一句祝福，按回车或点击添加…" maxlength="28" />
+                <button id="btn-add-wish" class="wish-add-btn" type="button">+ 添加</button>
+              </div>
+              <div class="custom-wish-tags" id="custom-wish-tags"></div>
+              <div class="wish-chips-label">快捷灵感词条（点击即添加）：</div>
+              <div class="wish-chips" id="wish-chips">
+                <button type="button" class="wish-chip" id="wish-chip-primary" data-wish="2027 万事胜意所遇皆温柔">+ 万事胜意</button>
+                <button type="button" class="wish-chip" data-wish="像喜羊羊一样机智顺遂好运连连">+ 喜羊羊好运</button>
+                <button type="button" class="wish-chip" data-wish="代码一遍跑通永远零报错">+ 零报错</button>
+                <button type="button" class="wish-chip" data-wish="暴富暴美烦恼清零每天开心">+ 暴富暴美</button>
+                <button type="button" class="wish-chip" data-wish="奔赴下一场热爱的星辰大海">+ 奔赴山海</button>
+                <button type="button" class="wish-chip" data-wish="2027 所愿皆成真岁岁常欢愉">+ 所愿皆成真</button>
+              </div>
+            </div>
+
+            <div class="custom-display-section">
+              <div class="custom-toggle-row">
+                <div class="custom-toggle-info">
+                  <span class="custom-toggle-title">💻 左侧代码瀑布流与豆奶立绘</span>
+                  <span class="custom-toggle-desc">实时开启或关闭浮岛与御星巡游界面的左侧代码装饰</span>
+                </div>
+                <label class="ios-switch" for="toggle-code-cascade">
+                  <input id="toggle-code-cascade" type="checkbox" checked />
+                  <span class="ios-switch-track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="dialog-actions">
+              <button id="btn-apply-custom" class="pill-btn primary" type="button">🚀 放飞专属鎏金星愿</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Poetic Cinema Epilogue Overlay (Gallery Editorial Typography -> Silky Loop Back to Stage 2 Blessing Cosmos!) -->
+      <section id="cosmic-epilogue" class="cosmic-epilogue hidden" aria-live="polite">
+        <div id="epilogue-warmth" class="epilogue-warmth"></div>
+        <div class="epilogue-stage">
+          <div id="epilogue-act-1" class="epilogue-card">
+            <span class="epilogue-eyebrow">COSMIC EPILOGUE · 宇宙的回响</span>
+            <p class="epilogue-line">930 亿光年之外，宇宙沉默无边</p>
+          </div>
+          <div id="epilogue-act-2" class="epilogue-card">
+            <span class="epilogue-eyebrow">BEYOND INFINITY · 宏大与释然</span>
+            <p class="epilogue-line">望见宏大的尽头，不是为了自卑，而是终于可以释然</p>
+          </div>
+          <div id="epilogue-act-3" class="epilogue-card epilogue-finale">
+            <p class="epilogue-finale-sub">我们终会如微尘，散入浩瀚时间</p>
+            <p class="epilogue-finale-hero">所以更该把眼前的这一天，认真过好</p>
+            <div class="epilogue-divider" id="epilogue-divider"></div>
+            <div id="epilogue-sig" class="epilogue-sig">2027 · 敬畏星海，也热爱此刻人间</div>
+          </div>
+        </div>
+        <button id="btn-epilogue-return" class="epilogue-skip-btn" type="button">↩ 回归祝福星海</button>
+      </section>
+
+      <!-- Beat-Synced Bilingual Cinema Lyrics Subtitles (《我们都有光明的未来》 中英双语字幕) -->
+      <div id="lyrics-bar" class="lyrics-bar hidden" aria-live="off">
+        <div id="lyrics-zh" class="lyrics-zh"></div>
+        <div id="lyrics-en" class="lyrics-en"></div>
+      </div>
+
+      <!-- Scene 3 Liquid-Glass Flight Pills (Orbit button & Scale Play Bar removed for pure continuous comet flow!) -->
+      <div id="meteor-touch-controls" class="meteor-touch-controls hidden">
+        <button id="btn-meteor-warp" class="meteor-ctrl-btn" type="button">⚡ 按住曲速加速</button>
+        <button id="btn-goto-scale" class="meteor-ctrl-btn accent" type="button">🪐 跃迁至宇宙尺度</button>
+      </div>
+
+      <!-- Whisper-Subtle Auto-Hide Bottom Dock Handle (hover bottom edge or tap to summon dock!) -->
+      <button id="dock-reveal-handle" class="dock-reveal-handle hidden" type="button" title="呼出/收起底部菜单栏 (H)" aria-label="呼出底部菜单栏">
+        <span class="dock-handle-bar"></span>
+      </button>
+
+      <!-- Ultra-Clean Single-Row Auto-Hiding Bottom Cinema Dock -->
+      <footer id="bottom-dock" class="bottom-dock hidden">
+        <button id="btn-gesture" class="dock-btn" type="button" title="开关纯骨骼手势">
+          <span>✋</span><span>手势</span>
+        </button>
+
+        <div class="palette-dots" id="palette-switcher" title="切换星海配色">
+          <button class="color-dot active" data-palette="classic" style="--c1:#60a5fa;--c2:#fbbf24"></button>
+          <button class="color-dot" data-palette="sakura" style="--c1:#f472b6;--c2:#fde047"></button>
+          <button class="color-dot" data-palette="crimson" style="--c1:#ef4444;--c2:#f59e0b"></button>
+          <button class="color-dot" data-palette="aurora" style="--c1:#34d399;--c2:#a78bfa"></button>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <button id="btn-sheep-menu" class="dock-btn" type="button" title="切换羊羊形态与烟花">
+          <span>🐑</span><span id="btn-sheep-label">喜羊羊</span>
+        </button>
+        <button id="btn-morph-toggle" class="dock-btn" type="button" title="收拢成羊 / 展开祝福星海 (F)">
+          <span>✨</span><span id="btn-morph-label">收拢成羊</span>
+        </button>
+        <button id="btn-realm-toggle" class="dock-btn" type="button" title="在光雕羊村与祝福星海间丝滑运镜 (Tab)">
+          <span>🌌</span><span id="btn-realm-label">祝福星海</span>
+        </button>
+        <button id="btn-replay" class="dock-btn" type="button" title="重播完整倒计时与五羊烟花仪式 (C)">
+          <span>🎆</span><span>重播</span>
+        </button>
+
+        <div class="dock-divider"></div>
+
+        <button id="btn-music" class="dock-btn icon-only active" type="button" title="音效开关">🎵</button>
+        <button id="btn-params" class="dock-btn icon-only" type="button" title="烟花物理参数">🎛️</button>
+        <button id="btn-custom" class="dock-btn" type="button" title="自定义祝福语与界面展示开关">
+          <span>💌</span><span>自定义</span>
+        </button>
+        <button id="btn-fullscreen" class="dock-btn icon-only" type="button" title="全屏演示">⛶</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
