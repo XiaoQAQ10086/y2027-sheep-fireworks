@@ -28,6 +28,7 @@ import { GESTURE_LABELS, GestureEngine } from './vision/gestureEngine';
 import { SoundEngine } from './audio/soundEngine';
 import { BGM_LYRICS, getLyricCueIndex } from './audio/bilingualLyrics';
 import { initLiquidGlass } from './glass/initLiquidGlass';
+import { getAcceleratedAssetUrls } from './utils/cdnMirrors';
 import {
   BGM_ENABLED_IN_EDITION,
   IS_CLASSROOM_EDITION,
@@ -934,6 +935,21 @@ Promise.all([glbReadyPromise]).then((results) => {
   if (results[0]) window.clearTimeout(slowLoadTimer);
 });
 
+let camPipDragged = false;
+
+function clampCamPipToViewport() {
+  if (!camPipDragged || camPip.classList.contains('hidden')) return;
+  const rect = camPip.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  const nextLeft = THREE.MathUtils.clamp(rect.left, 8, maxLeft);
+  const nextTop = THREE.MathUtils.clamp(rect.top, 8, maxTop);
+  camPip.style.left = `${Math.round(nextLeft)}px`;
+  camPip.style.top = `${Math.round(nextTop)}px`;
+  camPip.style.right = 'auto';
+  camPip.style.bottom = 'auto';
+}
+
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -1790,7 +1806,24 @@ function buildSheepPicker() {
   }
 }
 
-const sheepReadyPromise = loadAllSheepClouds().then((loaded) => {
+// Route left mascot image through Mainland-China CDN mirrors as well (when online)
+const mascotImgEl = document.getElementById('code-cascade-mascot') as HTMLImageElement | null;
+if (mascotImgEl && !mascotImgEl.src.startsWith('data:')) {
+  const mascotUrls = getAcceleratedAssetUrls('nailong/nl_27_bobbaby.webp');
+  if (mascotUrls.length > 1) {
+    let mIdx = 0;
+    mascotImgEl.onerror = () => {
+      mIdx++;
+      if (mIdx < mascotUrls.length) mascotImgEl.src = mascotUrls[mIdx];
+    };
+    mascotImgEl.src = mascotUrls[0];
+  }
+}
+
+const sheepReadyPromise = loadAllSheepClouds((done, total) => {
+  loadSheepPct = Math.min(0.98, done / Math.max(1, total));
+  updatePreloadProgress();
+}).then((loaded) => {
   for (const id of ALL_CHARACTER_ORDER) sheepClouds[id] = loaded[id];
   sceneManager.syncBlessingTargetsToSheep(sheepClouds[activeSheep], 9.2);
   buildSheepPicker();
@@ -1842,26 +1875,12 @@ btnCamMirror?.addEventListener('click', (e) => {
   );
 });
 
-let camPipDragged = false;
 let camPipDragging = false;
 let camPipDragPointerId = -1;
 let camPipStartClientX = 0;
 let camPipStartClientY = 0;
 let camPipStartLeft = 0;
 let camPipStartTop = 0;
-
-function clampCamPipToViewport() {
-  if (!camPipDragged || camPip.classList.contains('hidden')) return;
-  const rect = camPip.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-  const nextLeft = THREE.MathUtils.clamp(rect.left, 8, maxLeft);
-  const nextTop = THREE.MathUtils.clamp(rect.top, 8, maxTop);
-  camPip.style.left = `${Math.round(nextLeft)}px`;
-  camPip.style.top = `${Math.round(nextTop)}px`;
-  camPip.style.right = 'auto';
-  camPip.style.bottom = 'auto';
-}
 
 btnCamExpand?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();

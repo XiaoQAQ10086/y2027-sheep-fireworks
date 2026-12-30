@@ -1,4 +1,6 @@
 import { ContourSegment, MosaicPixel, Point3DColor, ShapeCloud, SheepId, SheepProfile } from '../types';
+import { loadAcceleratedImage } from '../utils/cdnMirrors';
+import { diagLog, diagWarn } from '../utils/diagLogger';
 
 export const SHEEP_PROFILES: Record<SheepId, SheepProfile> = {
   xiyangyang: {
@@ -135,13 +137,7 @@ const CHARACTER_ASSETS: Record<SheepId, AssetSpec> = {
 const SAMPLE_SIZE = 340;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = (err) => reject(err);
-    img.src = src;
-  });
+  return loadAcceleratedImage(src, 7000);
 }
 
 function isKeyColor(
@@ -791,8 +787,13 @@ export function generateTextCloud(
  * Load all 6 high-likeness character images, strip chroma/checker backgrounds cleanly,
  * and build ultra-detailed 3D relief particle clouds + crisp HUD avatars!
  */
-export async function loadAllSheepClouds(): Promise<Record<SheepId, ShapeCloud>> {
+export async function loadAllSheepClouds(
+  onProgress?: (done: number, total: number) => void
+): Promise<Record<SheepId, ShapeCloud>> {
   const result = {} as Record<SheepId, ShapeCloud>;
+  const t0 = performance.now();
+  let doneCount = 0;
+  const total = ALL_CHARACTER_ORDER.length;
 
   await Promise.all(
     ALL_CHARACTER_ORDER.map(async (id) => {
@@ -834,13 +835,17 @@ export async function loadAllSheepClouds(): Promise<Record<SheepId, ShapeCloud>>
         cloud.nameCloud = generateTextCloud(profile.name, profile.primaryColor, '#fffbeb', 1600);
         result[id] = cloud;
       } catch (err) {
-        console.warn(`[sheepArt] Fallback for ${id}:`, err);
+        diagWarn('SHEEP', `Fallback text cloud for ${id}`, err);
         const fallback = generateTextCloud(profile.name, profile.primaryColor, profile.accentColor, 2600);
         fallback.avatarDataUrl = '';
         result[id] = fallback;
+      } finally {
+        doneCount++;
+        onProgress?.(doneCount, total);
       }
     })
   );
 
+  diagLog('SHEEP', `All ${total} sheep firework clouds ready in ${Math.round(performance.now() - t0)}ms`);
   return result;
 }

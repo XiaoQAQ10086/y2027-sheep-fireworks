@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGlowParticleMaterial } from '../engine/shaders';
 import { COSMIC_SCALE_STAGES, CosmicScaleOdysseySystem } from './cosmicScaleOdyssey';
+import { loadAcceleratedImage } from '../utils/cdnMirrors';
 
 /**
  * Scene 3:「御星巡游 · 奶龙流星宇宙 (Meteor Odyssey)」
@@ -91,13 +92,7 @@ interface TailSpark {
 }
 
 function loadImg(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = (e) => reject(e);
-    img.src = src;
-  });
+  return loadAcceleratedImage(src, 7000);
 }
 
 function makeSoftGlowTex(inner: string, mid: string): THREE.CanvasTexture {
