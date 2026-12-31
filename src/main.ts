@@ -151,7 +151,7 @@ if (codeCascadeTrack) {
     ['str', '    const cityLights = sampleNightMetropolis(pos, elev);'],
     ['fn', '    return mix(cityLights, rayleighSky(pos), dayFactor);'],
     ['kw', '  }'],
-    ['cm', '  // 一镜到底：27只动图奶龙 → 12级3D宇宙尺度巡礼'],
+    ['cm', '  // 一镜到底：17只动图奶龙 → 12级3D宇宙尺度巡礼'],
     ['str', '  const SCALES = ["月球","地球","太阳","太阳系","奥尔特云",'],
     ['str', '    "猎户旋臂","银河系","本星系群","室女座超星系团",'],
     ['str', '    "拉尼亚凯亚","宇宙长城纤维网","930亿光年可观测宇宙"];'],
@@ -1551,7 +1551,7 @@ function glideToRealm(realm: SceneId, skipCometTransition = false) {
     sceneManager.meteorOdyssey.setWarpBoost(false);
     showWhisper(
       isMobileDevice
-        ? '☄️ 御星巡游 · 单指拖动控向 · 27 只动图奶龙播完无缝穿越 12 级宇宙尺度！'
+        ? '☄️ 御星巡游 · 单指拖动控向 · 17 只动图奶龙播完无缝穿越 12 级宇宙尺度！'
         : '☄️ 御星巡游 · 🖐 五指张开直控（手放哪边飞哪边）· ✊ 曲速加速 · 播完无缝穿越宇宙尺度！',
       4400
     );

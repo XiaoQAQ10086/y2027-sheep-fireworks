@@ -26,7 +26,7 @@ interface NailongSpec {
   aspect?: number;
 }
 
-// Ordered to alternate hilarious animated GIFs & classic memes (including new bob-hair Nailong #27!)
+// 17精选奶龙（9只8帧动图 + 8只经典表情包），每次巡游动态洗牌随机登场
 export const NAILONG_SPECS: NailongSpec[] = [
   { id: 'nl_16_run',     label: '狂奔奶龙',           src: './nailong/nl_16_run.webp',     accentHex: 0xfb923c, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 0.686 },
   { id: 'nl_27_bobbaby', label: '乖巧波波头萌奶龙',   src: './nailong/nl_27_bobbaby.webp', accentHex: 0xfde047, cols: 1, rows: 1, frames: 1, fps: 1 },
@@ -40,22 +40,22 @@ export const NAILONG_SPECS: NailongSpec[] = [
   { id: 'nl_23_kungfu',  label: '金鸡独立奶龙',       src: './nailong/nl_23_kungfu.webp',  accentHex: 0xfbbf24, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 0.705 },
   { id: 'nl_03_aw',      label: 'AW电音口罩奶龙',     src: './nailong/nl_03_aw.webp',      accentHex: 0xa78bfa, cols: 1, rows: 1, frames: 1, fps: 1 },
   { id: 'nl_17_fight',   label: '和想象敌人战斗奶龙', src: './nailong/nl_17_fight.webp',   accentHex: 0x93c5fd, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 1.302 },
-  { id: 'nl_10_muscle',  label: '肌肉猛男奶龙',       src: './nailong/nl_10_muscle.webp',  accentHex: 0xfbbf24, cols: 1, rows: 1, frames: 1, fps: 1 },
-  { id: 'nl_18_bike',    label: '街头单车奶龙',       src: './nailong/nl_18_bike.webp',    accentHex: 0xfbbf24, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 0.75 },
   { id: 'nl_04_jutsu',   label: '结印法术奶龙',       src: './nailong/nl_04_jutsu.webp',   accentHex: 0xfb923c, cols: 1, rows: 1, frames: 1, fps: 1 },
   { id: 'nl_24_dance',   label: '舞台热舞奶龙',       src: './nailong/nl_24_dance.webp',   accentHex: 0xc084fc, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 1.099 },
   { id: 'nl_11_heart',   label: '比心奶龙',           src: './nailong/nl_11_heart.webp',   accentHex: 0xf472b6, cols: 1, rows: 1, frames: 1, fps: 1 },
   { id: 'nl_26_gun',     label: '突突小奶龙',         src: './nailong/nl_26_gun.webp',     accentHex: 0xfde047, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 1.084 },
-  { id: 'nl_12_milk',    label: '喝野生蛋奶奶龙',     src: './nailong/nl_12_milk.webp',    accentHex: 0x38bdf8, cols: 1, rows: 1, frames: 1, fps: 1 },
-  { id: 'nl_22_maid',    label: '蓝发女仆奶龙',       src: './nailong/nl_22_maid.webp',    accentHex: 0x60a5fa, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 0.605 },
-  { id: 'nl_05_rooster', label: '大公鸡奶龙',         src: './nailong/nl_05_rooster.webp', accentHex: 0xf43f5e, cols: 1, rows: 1, frames: 1, fps: 1 },
   { id: 'nl_21_shy',     label: '害羞搓手奶龙',       src: './nailong/nl_21_shy.webp',     accentHex: 0xf9a8d4, cols: 4, rows: 2, frames: 8, fps: 10, aspect: 0.909 },
-  { id: 'nl_06_ball',    label: '圆球小脚奶龙',       src: './nailong/nl_06_ball.webp',    accentHex: 0xfef08a, cols: 1, rows: 1, frames: 1, fps: 1 },
-  { id: 'nl_15_cute',    label: '捧脸卖萌奶龙',       src: './nailong/nl_15_cute.webp',    accentHex: 0xfef08a, cols: 2, rows: 1, frames: 2, fps: 4,  aspect: 1.043 },
-  { id: 'nl_13_bob',     label: '波波头乖巧奶龙',     src: './nailong/nl_13_bob.webp',     accentHex: 0xfde68a, cols: 1, rows: 1, frames: 1, fps: 1 },
-  { id: 'nl_14_poop',    label: '黄金螺旋奶龙',       src: './nailong/nl_14_poop.webp',    accentHex: 0xf59e0b, cols: 1, rows: 1, frames: 1, fps: 1 },
-  { id: 'nl_07_luxun',   label: '民国胡子奶龙',       src: './nailong/nl_07_luxun.webp',   accentHex: 0xe2e8f0, cols: 1, rows: 1, frames: 1, fps: 1 },
 ];
+
+function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
 
 interface PreparedNailong {
   spec: NailongSpec;
@@ -647,9 +647,11 @@ export class MeteorOdysseySystem {
   private async loadAllNailongAssets(): Promise<void> {
     const embedded = (window as unknown as { __EMBEDDED_NAILONG_ASSETS__?: Record<string, string> })
       .__EMBEDDED_NAILONG_ASSETS__;
+    // Shuffle load order so even the first run plays in a fresh random sequence
+    const loadSpecs = shuffleInPlace([...NAILONG_SPECS]);
     // Load sequentially in small batches of 4 so mobile connections never choke!
-    for (let start = 0; start < NAILONG_SPECS.length; start += 4) {
-      const batch = NAILONG_SPECS.slice(start, start + 4);
+    for (let start = 0; start < loadSpecs.length; start += 4) {
+      const batch = loadSpecs.slice(start, start + 4);
       const loaded = await Promise.all(
         batch.map(async (spec) => {
           try {
@@ -1217,6 +1219,9 @@ export class MeteorOdysseySystem {
       this.nextNailongIdx = 0;
       this.spawnedThisRun = 0;
       this.nextScaleIdx = 0;
+      if (this.assets.length > 1) {
+        shuffleInPlace(this.assets);
+      }
       this.clearPanoramaItems();
       this.clearActiveScaleFlybys();
       this.spawnDistAccum = 24;
@@ -1836,7 +1841,7 @@ export class MeteorOdysseySystem {
                 if (enc.age < enc.maxLife - 1.4) enc.age = enc.maxLife - 1.4;
               }
               onEncounterSpawn?.(
-                '🪐 27 只奶龙巡游圆满！流星即刻穿行【宇宙尺度长廊：月球 → 930 亿光年】',
+                `🪐 ${totalExpected} 只奶龙巡游圆满！流星即刻穿行【宇宙尺度长廊：月球 → 930 亿光年】`,
                 this.meteorPos.clone(),
                 0x38bdf8
               );
