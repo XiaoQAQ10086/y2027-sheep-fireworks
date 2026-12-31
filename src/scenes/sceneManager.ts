@@ -1283,7 +1283,11 @@ export class SceneManager {
 
   public setActiveScene(sceneId: SceneId) {
     this.activeScene = sceneId;
-    this.villageController.setVisibilityFactor(sceneId === 'village' ? 1.0 : 0.0);
+    // Unified vertical cosmos: Floating Island stays softly glowing far beneath Stage 2 Star-Sea (0.44),
+    // and only fades out completely when flying far into Stage 3 deep-space Meteor Odyssey!
+    this.villageController.setVisibilityFactor(
+      sceneId === 'village' ? 1.0 : sceneId === 'starfield' ? 0.44 : 0.0
+    );
     this.meteorOdyssey.setActive(sceneId === 'meteor');
     this.cosmicScale.setActive(false);
   }
@@ -1354,8 +1358,11 @@ export class SceneManager {
     const fromStarfield = this.activeScene === 'starfield';
     this.activeScene = 'meteor';
     this.cosmicScale.setActive(false);
-    // Cleanly reset village to HIDDEN so solid castle NEVER flashes prematurely before comet ignition!
-    this.villageController.prepareForMaterialization();
+    // From Stage 2 Star-Sea: the Floating Island is ALREADY visible below (0.44) -> dive smoothly & brighten without hiding!
+    // From Stage 3 deep space: reset to HIDDEN so the comet ignites the 18,000-particle cyber-blueprint reveal on arrival!
+    if (!fromStarfield) {
+      this.villageController.prepareForMaterialization();
+    }
     this.meteorOdyssey.startCometDescentToVillage(
       cometStart,
       camStart,
@@ -1461,9 +1468,11 @@ export class SceneManager {
       this.activeScene === 'meteor' ? this.meteorOdyssey.getReturnStarfieldPreview() : 0;
     if (villageAscent) {
       this.villageController.setVisibilityFactor(this.meteorOdyssey.getAscentVillageFade());
+    } else if (villageDescent && this.meteorOdyssey.isDescentFromStarfield()) {
+      const descentVis = this.meteorOdyssey.getDescentVillageFade();
+      if (descentVis >= 0) this.villageController.setVisibilityFactor(descentVis);
     }
-    // Note: during villageDescent, village stays HIDDEN until comet triggers triggerMaterialization(),
-    // which owns its own silky 0->1 ramp with ZERO cloud-sea/light brightness flash!
+    // Note: when descending from Stage 3 deep space, village stays HIDDEN until comet triggers triggerMaterialization()!
     const targetCosmos = villageAscent
       ? this.meteorOdyssey.getAscentCosmosBlend()
       : villageDescent
@@ -1471,7 +1480,13 @@ export class SceneManager {
         : this.activeScene !== 'village'
           ? 1
           : 0;
-    const targetStar = this.activeScene === 'starfield' ? 1 : returnStarPreview;
+    // Unified vertical world: in Stage 1 Village, the overhead Blessing Star-Sea glows softly at 0.28 in the high sky!
+    const targetStar =
+      this.activeScene === 'starfield'
+        ? 1.0
+        : this.activeScene === 'village'
+          ? 0.28
+          : returnStarPreview;
     this.cosmosBlend += (targetCosmos - this.cosmosBlend) * Math.min(1, clampedDt * (villageAscent || villageDescent ? 3.4 : 1.65));
     this.starfieldBlend += (targetStar - this.starfieldBlend) * Math.min(1, clampedDt * (returnStarPreview > 0 || villageDescent ? 3.4 : 1.65));
 
@@ -1481,25 +1496,22 @@ export class SceneManager {
 
     if (this.scene.fog instanceof THREE.FogExp2) {
       const targetFog =
-        this.activeScene === 'meteor' ? 0.0010 : this.activeScene === 'starfield' ? 0.0024 : 0.0040;
+        this.activeScene === 'meteor' ? 0.0010 : this.activeScene === 'starfield' ? 0.0020 : 0.0026;
       this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, clampedDt * 2.5);
     }
 
-    // Smoothly hide Moon when ascending into Cosmic Universe, revealing Pure-Particle Gargantua + Exoplanet!
-    const moonAlpha = Math.max(0, 1 - this.cosmosBlend * 1.4);
-    this.moonGroup.visible = moonAlpha > 0.01;
-    if (this.moonSprite) {
-      (this.moonSprite.material as THREE.SpriteMaterial).opacity = moonAlpha;
-    }
+    // Unified Continuous Cosmos Sky (NO standalone Moon swap!):
+    // Both Stage 1 (Floating Sky Island) & Stage 2 (Blessing Star-Sea) inhabit the EXACT SAME Milky Way + Gargantua + Exoplanet universe!
+    this.moonGroup.visible = false;
+    const unifiedCosmos = THREE.MathUtils.lerp(0.44, 1.0, this.cosmosBlend);
 
-    // Smoothly dissolve 27,000 off-focus Gargantua/Exoplanet particles during Cosmic Scale & Grand Panorama Epilogue
-    // (NEVER pops off/on in 1 frame — silky ~1s atmospheric crossfade!)
+    // Smoothly dissolve 27,000 off-focus Gargantua/Exoplanet particles ONLY during Stage 3 Cosmic Scale & Grand Panorama Epilogue
     const inHeavyCosmicPhase =
       this.activeScene === 'meteor' &&
       (this.meteorOdyssey.getPhase() === 'COSMIC_SCALE' || this.meteorOdyssey.getPhase() === 'EPILOGUE');
     const targetWonders = inHeavyCosmicPhase ? 0 : 1;
     this.cosmosWondersFade += (targetWonders - this.cosmosWondersFade) * Math.min(1, clampedDt * 1.8);
-    const cosmosAlpha = THREE.MathUtils.smoothstep(this.cosmosBlend, 0.12, 0.95) * this.cosmosWondersFade;
+    const cosmosAlpha = unifiedCosmos * this.cosmosWondersFade;
     this.cosmicWondersGroup.visible = cosmosAlpha > 0.01;
     if (this.cosmicWondersGroup.visible) {
       this.gargantuaUniforms.uTime.value = elapsed * this.speedScale;
@@ -1511,10 +1523,10 @@ export class SceneManager {
       }
     }
 
-    this.skyUniforms.uGalaxyBlend.value = this.cosmosBlend;
-    this.flowUniforms.uStarfieldBlend.value = this.cosmosBlend;
-    this.galaxyDiskUniforms.uOpacity.value = this.cosmosBlend * Math.min(1.0, 0.70 + 0.30 * this.densityScale);
-    this.galaxyDisk.visible = this.cosmosBlend > 0.015;
+    this.skyUniforms.uGalaxyBlend.value = unifiedCosmos;
+    this.flowUniforms.uStarfieldBlend.value = THREE.MathUtils.lerp(0.48, 1.0, this.cosmosBlend);
+    this.galaxyDiskUniforms.uOpacity.value = unifiedCosmos * Math.min(1.0, 0.70 + 0.30 * this.densityScale);
+    this.galaxyDisk.visible = unifiedCosmos > 0.015;
     if (this.galaxyDisk.visible) {
       this.galaxyDisk.rotation.y += clampedDt * 0.025 * this.speedScale;
     }
@@ -1633,7 +1645,8 @@ export class SceneManager {
       for (const l of this.lanterns) {
         l.mesh.position.y += l.speed * clampedDt;
         l.mesh.position.x = l.baseX + Math.sin(elapsed * 0.65 + l.swayPhase) * l.swayAmp;
-        if (l.mesh.position.y > 38) {
+        // Let warm sky lanterns drift all the way from the Floating Island up into the lower Blessing Star-Sea!
+        if (l.mesh.position.y > 46) {
           l.mesh.position.y = -5.5;
         }
       }

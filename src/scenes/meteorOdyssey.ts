@@ -739,10 +739,20 @@ export class MeteorOdysseySystem {
     return this.active && this.phase === 'RETURN_FLIGHT' && this.flightMode === 'VILLAGE_DESCENT';
   }
 
-  /** Smooth 1->0 fade for the Floating Sky Island below as the comet climbs into Stage 2 Cosmic Star-Sea */
+  /** Smooth 1.0 -> 0.44 soften for the Floating Sky Island below so it stays dreamily visible beneath Stage 2 Star-Sea! */
   public getAscentVillageFade(): number {
-    if (!this.isVillageAscentActive()) return 0;
-    return 1.0 - THREE.MathUtils.smoothstep(this.returnProgress, 0.06, 0.56);
+    if (!this.isVillageAscentActive()) return 0.44;
+    return THREE.MathUtils.lerp(1.0, 0.44, THREE.MathUtils.smoothstep(this.returnProgress, 0.08, 0.72));
+  }
+
+  /** Smooth 0.44 -> 1.0 brighten when diving back to the already-visible Floating Sky Island from Stage 2 Star-Sea! */
+  public getDescentVillageFade(): number {
+    if (!this.isVillageDescentActive() || !this.descentStartedFromStarfield) return -1;
+    return THREE.MathUtils.lerp(0.44, 1.0, THREE.MathUtils.smoothstep(this.returnProgress, 0.12, 0.78));
+  }
+
+  public isDescentFromStarfield(): boolean {
+    return this.isVillageDescentActive() && this.descentStartedFromStarfield;
   }
 
   /** Smooth 0->1 sky-to-cosmos progression during Stage 1 -> Stage 2 comet ascent */
@@ -757,16 +767,22 @@ export class MeteorOdysseySystem {
     return 1.0 - THREE.MathUtils.smoothstep(this.returnProgress, 0.24, 0.86);
   }
 
-  /** Smooth 1->0 Star-Sea blessing fade-out during Stage 2 -> Stage 1 comet descent (strictly 0 when descending from Stage 3!) */
+  /** Smooth 1.0 -> 0.28 Star-Sea blessing soften during Stage 2 -> Stage 1 descent (or 0 -> 0.28 from Stage 3 deep space!) */
   public getDescentStarfieldFade(): number {
-    if (!this.isVillageDescentActive() || !this.descentStartedFromStarfield) return 0;
-    return 1.0 - THREE.MathUtils.smoothstep(this.returnProgress, 0.0, 0.36);
+    if (!this.isVillageDescentActive()) return 0;
+    if (this.descentStartedFromStarfield) {
+      return THREE.MathUtils.lerp(1.0, 0.28, THREE.MathUtils.smoothstep(this.returnProgress, 0.12, 0.78));
+    }
+    return THREE.MathUtils.lerp(0.0, 0.28, THREE.MathUtils.smoothstep(this.returnProgress, 0.45, 0.92));
   }
 
-  /** Smooth 0..1 preview factor so Stage 2's Blessing Star-Sea illuminates ahead of the diving comet during transition */
+  /** Smooth preview factor so Stage 2's Blessing Star-Sea flows continuously from Stage 1's 0.28 overhead river -> 1.0! */
   public getReturnStarfieldPreview(): number {
     if (!this.active || this.phase !== 'RETURN_FLIGHT') return 0;
     if (this.flightMode === 'VILLAGE_DESCENT') return this.getDescentStarfieldFade();
+    if (this.flightMode === 'VILLAGE_ASCENT') {
+      return THREE.MathUtils.lerp(0.28, 1.0, THREE.MathUtils.smoothstep(this.returnProgress, 0.12, 0.84));
+    }
     return THREE.MathUtils.smoothstep(this.returnProgress, 0.26, 0.94);
   }
 

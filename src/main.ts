@@ -1411,9 +1411,19 @@ function flyCometBackToVillage() {
   } catch {
     // ignore audio policy
   }
+  const descendingFromStarfield = sceneManager.getActiveScene() === 'starfield';
   meteorCamBlend = 1.0;
-  showWhisper('☄️ 跟随金色彗星归返 · 18,000 粒子光雕重塑天空浮岛与狼堡！', 3400);
-  setStatusPill('☄️ 金色彗星引航 · 粒子重塑天空浮岛与狼堡');
+  showWhisper(
+    descendingFromStarfield
+      ? '☄️ 跟随金色彗星俯冲归返 · 直降脚下羊村大门与狼堡浮岛！'
+      : '☄️ 跟随金色彗星归返 · 18,000 粒子光雕重塑天空浮岛与狼堡！',
+    3200
+  );
+  setStatusPill(
+    descendingFromStarfield
+      ? '☄️ 金色彗星俯冲 · 丝滑回到天空浮岛'
+      : '☄️ 金色彗星引航 · 粒子重塑天空浮岛与狼堡'
+  );
 
   sceneManager.beginCometDescentToVillage(
     cometStart,
@@ -1423,8 +1433,13 @@ function flyCometBackToVillage() {
     endCamPos,
     endLook,
     () => {
-      // Comet ignites the 18,000-particle cyber-blueprint -> solid 3D Floating Sky Island & Wolf Castle reveal!
-      sceneManager.triggerVillageMaterialization();
+      if (descendingFromStarfield) {
+        // Island is already continuously visible below -> fire a warm golden starlight shockwave without hiding it!
+        fireworkSystem.spawnShockwaveRing(new THREE.Vector3(0, 12.0, -10.0), 0xfbbf24);
+      } else {
+        // Returning from Stage 3 deep space -> ignite the full 18,000-particle cyber-blueprint reveal!
+        sceneManager.triggerVillageMaterialization();
+      }
       try {
         soundEngine.playChime();
       } catch {
@@ -1440,7 +1455,7 @@ function flyCometBackToVillage() {
       camState.lookZ = camState.targetLookZ = -10.0;
       meteorCamBlend = 0;
       glideToRealm('village', true);
-      showWhisper('🏰 粒子成真 · 欢迎回到羊村大门 × 狼堡天空浮岛', 2800);
+      showWhisper('🏰 欢迎回到羊村大门 × 狼堡天空浮岛（抬头即是祝福星海）', 2800);
       setStatusPill('🏰 天空浮岛（羊村 · 狼堡） | 点击夜空/孔明灯放烟花 | 👍 保持0.6秒去星海');
     }
   );

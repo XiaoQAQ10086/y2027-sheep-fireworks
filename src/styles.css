@@ -2142,8 +2142,10 @@ body,
 .epilogue-skip-btn {
   position: fixed;
   bottom: max(36px, calc(env(safe-area-inset-bottom) + 28px));
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
   pointer-events: auto;
   border: 1px solid rgba(254, 243, 199, 0.34);
   background: rgba(10, 16, 36, 0.42);
